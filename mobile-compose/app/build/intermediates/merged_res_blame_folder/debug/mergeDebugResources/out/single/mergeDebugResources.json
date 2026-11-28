@@ -1,0 +1,130 @@
+[
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-hdpi_ic_launcher_round.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-hdpi/ic_launcher_round.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/xml_backup_rules.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/xml/backup_rules.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xxhdpi_ic_launcher.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xxhdpi/ic_launcher.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_avatar3.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/avatar3.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_circle.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/circle.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_redo.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/redo.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_eraser.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/eraser.png"
+    },
+    {
+        "merged": "com.mindspark.compose.app-debug-49:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.mindspark.compose.app-main-51:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_avatar2.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/avatar2.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xhdpi_ic_launcher_round.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xhdpi/ic_launcher_round.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/xml_data_extraction_rules.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/xml/data_extraction_rules.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_ic_launcher_background.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-mdpi_ic_launcher_round.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-mdpi/ic_launcher_round.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-hdpi_ic_launcher.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-hdpi/ic_launcher.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xxxhdpi_ic_launcher_round.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xxxhdpi/ic_launcher_round.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_avatar4.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/avatar4.png"
+    },
+    {
+        "merged": "com.mindspark.compose.app-debug-49:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.mindspark.compose.app-main-51:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_triangle.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/triangle.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_idea.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/idea.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_shapes.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/shapes.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_undo.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/undo.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xhdpi_ic_launcher.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xhdpi/ic_launcher.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xxxhdpi_ic_launcher.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xxxhdpi/ic_launcher.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-mdpi_ic_launcher.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-mdpi/ic_launcher.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-xxhdpi_ic_launcher_round.webp.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-xxhdpi/ic_launcher_round.webp"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_rectangle.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/rectangle.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_highlighter.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/highlighter.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_avatar1.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/avatar1.png"
+    },
+    {
+        "merged": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-debug-49:/drawable_pen.png.flat",
+        "source": "/home/ilyes/.gradle/daemon/9.6.0/com.mindspark.compose.app-main-51:/drawable/pen.png"
+    }
+]

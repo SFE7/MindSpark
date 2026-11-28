@@ -1,0 +1,8 @@
+com.mindspark.compose.app-pngs-0 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/build/generated/res/pngs/debug
+com.mindspark.compose.app-updated_navigation_xml-1 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/build/generated/updated_navigation_xml/debug
+com.mindspark.compose.app-packageDebugResources-2 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.mindspark.compose.app-packageDebugResources-3 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.mindspark.compose.app-debug-4 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.mindspark.compose.app-debug-5 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/src/debug/res
+com.mindspark.compose.app-main-6 /home/ilyes/Documents/Projets/Projet-intergration/MindSpark/mobile-compose/app/src/main/res
+gradleHome-0 /home/ilyes/.gradle

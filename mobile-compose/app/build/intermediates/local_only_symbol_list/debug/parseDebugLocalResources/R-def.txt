@@ -1,0 +1,31 @@
+R_DEF: Internal format may change without notice
+local
+color black
+color purple_200
+color purple_500
+color purple_700
+color teal_200
+color teal_700
+color white
+drawable avatar1
+drawable avatar2
+drawable avatar3
+drawable avatar4
+drawable circle
+drawable eraser
+drawable highlighter
+drawable ic_launcher_background
+drawable ic_launcher_foreground
+drawable idea
+drawable pen
+drawable rectangle
+drawable redo
+drawable shapes
+drawable triangle
+drawable undo
+mipmap ic_launcher
+mipmap ic_launcher_round
+string app_name
+style Theme.Mindspark
+xml backup_rules
+xml data_extraction_rules

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mindspark.compose.features.whiteboard.RealtimeStateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-24T07:35:36.527Z" hostname="ilyes-IdeaPad-1-15ALC7" time="0.058">
+  <properties/>
+  <testcase name="lockEventSetsExpiryAndExpireRemovesItAfterThreeSeconds" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.028"/>
+  <testcase name="cardMoveAndDrawingMoveMarkLockAsMoving" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.004"/>
+  <testcase name="rf3_ownEventsDoNotCreateLocksOrCursorsForSelf" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.011"/>
+  <testcase name="presenceEventReplacesOnlineList" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.002"/>
+  <testcase name="cursorRemovedAfterIdle_cursorLeaveRemovesImmediately" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.001"/>
+  <testcase name="strokePointsAccumulateByStrokeId_andClearWhenDrawingCreatedWithSameId" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.003"/>
+  <testcase name="objectUnlockedRemovesLockImmediately" classname="com.mindspark.compose.features.whiteboard.RealtimeStateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
