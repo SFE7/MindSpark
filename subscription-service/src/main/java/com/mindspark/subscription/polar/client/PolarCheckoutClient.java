@@ -1,6 +1,7 @@
 package com.mindspark.subscription.polar.client;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -127,6 +128,74 @@ public class PolarCheckoutClient {
         return parseCheckoutDetails(responseBody);
     }
 
+    @CircuitBreaker(name = "polarApi", fallbackMethod = "listActiveSubscriptionsFallback")
+    public List<String> listActiveSubscriptions(String externalCustomerId, String productId) {
+        log.info("Listing active Polar subscriptions for externalCustomerId={}, productId={}",
+                externalCustomerId, productId);
+
+        String responseBody = restClient.get()
+                .uri(uriBuilder -> {
+                    var builder = uriBuilder.path("/v1/subscriptions/")
+                            .queryParam("external_customer_id", externalCustomerId)
+                            .queryParam("active", true);
+                    if (productId != null && !productId.isBlank()) {
+                        builder.queryParam("product_id", productId);
+                    }
+                    return builder.build();
+                })
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + polarProperties.getAccessToken())
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError, (req, resp) -> {
+                    String errText = new String(resp.getBody().readAllBytes());
+                    log.error("Polar API returned 4xx status {} while listing subscriptions for {}: {}",
+                            resp.getStatusCode(), externalCustomerId, errText);
+                    throw new PolarClientException("Polar API client error: " + resp.getStatusCode() + " - " + errText);
+                })
+                .onStatus(HttpStatusCode::is5xxServerError, (req, resp) -> {
+                    String errText = new String(resp.getBody().readAllBytes());
+                    log.error("Polar API returned 5xx status {} while listing subscriptions for {}: {}",
+                            resp.getStatusCode(), externalCustomerId, errText);
+                    throw new PolarUnavailableException("Polar API server error: " + resp.getStatusCode());
+                })
+                .body(String.class);
+
+        return parseSubscriptionIds(responseBody);
+    }
+
+    public List<String> listActiveSubscriptionsFallback(String externalCustomerId, String productId, Throwable t) {
+        handleFallback(t);
+        return List.of();
+    }
+
+    @CircuitBreaker(name = "polarApi", fallbackMethod = "revokeSubscriptionFallback")
+    public void revokeSubscription(String polarSubscriptionId) {
+        log.info("Revoking Polar subscriptionId={}", polarSubscriptionId);
+
+        restClient.delete()
+                .uri("/v1/subscriptions/{subscriptionId}", polarSubscriptionId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + polarProperties.getAccessToken())
+                .retrieve()
+                .onStatus(HttpStatusCode::is4xxClientError, (req, resp) -> {
+                    String errText = new String(resp.getBody().readAllBytes());
+                    log.error("Polar API returned 4xx status {} while revoking subscription {}: {}",
+                            resp.getStatusCode(), polarSubscriptionId, errText);
+                    throw new PolarClientException("Polar API client error: " + resp.getStatusCode() + " - " + errText);
+                })
+                .onStatus(HttpStatusCode::is5xxServerError, (req, resp) -> {
+                    String errText = new String(resp.getBody().readAllBytes());
+                    log.error("Polar API returned 5xx status {} while revoking subscription {}: {}",
+                            resp.getStatusCode(), polarSubscriptionId, errText);
+                    throw new PolarUnavailableException("Polar API server error: " + resp.getStatusCode());
+                })
+                .toBodilessEntity();
+
+        log.info("Revoked Polar subscriptionId={}", polarSubscriptionId);
+    }
+
+    public void revokeSubscriptionFallback(String polarSubscriptionId, Throwable t) {
+        handleFallback(t);
+    }
+
     public PolarCheckoutResponse createCheckoutFallback(
             String productId,
             String successUrl,
@@ -232,6 +301,10 @@ public class PolarCheckoutClient {
                 productId = root.path("product_id").asText();
             }
 
+            String subscriptionId = root.hasNonNull("subscription_id")
+                    ? root.path("subscription_id").asText()
+                    : null;
+
             return new PolarCheckoutDetails(
                     id,
                     status,
@@ -240,11 +313,33 @@ public class PolarCheckoutClient {
                     currency,
                     externalCustomerId,
                     customerEmail,
-                    Collections.unmodifiableMap(metadata)
+                    Collections.unmodifiableMap(metadata),
+                    subscriptionId
             );
         } catch (Exception e) {
             log.error("Failed to parse Polar checkout details response: {}", e.getMessage());
             throw new PolarUnavailableException("Failed to parse checkout details from Polar", e);
+        }
+    }
+
+    private List<String> parseSubscriptionIds(String json) {
+        try {
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode items = root.path("items");
+            if (!items.isArray()) {
+                return List.of();
+            }
+            List<String> ids = new ArrayList<>();
+            for (JsonNode item : items) {
+                String id = item.path("id").asText(null);
+                if (id != null && !id.isBlank()) {
+                    ids.add(id);
+                }
+            }
+            return Collections.unmodifiableList(ids);
+        } catch (Exception e) {
+            log.error("Failed to parse Polar subscriptions list response: {}", e.getMessage());
+            throw new PolarUnavailableException("Failed to parse subscriptions list from Polar", e);
         }
     }
 }

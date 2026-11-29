@@ -3,6 +3,7 @@ package com.mindspark.subscription.service;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
@@ -17,6 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class KeycloakRoleSyncService {
+
+    private static final String ROLE_PREMIUM = "premium";
+    private static final String ROLE_FREE = "free";
 
     public enum RoleSyncStatus {
         SUCCESS,
@@ -41,6 +45,13 @@ public class KeycloakRoleSyncService {
         this.realm = realm != null && !realm.isBlank() ? realm : "mindspark";
         this.clientId = clientId != null ? clientId.trim() : "";
         this.clientSecret = clientSecret != null ? clientSecret.trim() : "";
+    }
+
+    @PostConstruct
+    void logConfigurationStatus() {
+        if (!isConfigured()) {
+            log.error("Keycloak role sync disabled: KEYCLOAK_ADMIN_CLIENT_ID / KEYCLOAK_ADMIN_CLIENT_SECRET are not configured; premium users will be treated as free");
+        }
     }
 
     public boolean isConfigured() {
@@ -91,45 +102,81 @@ public class KeycloakRoleSyncService {
 
             String accessToken = (String) tokenResponse.get("access_token");
 
-            // 2. Fetch the "premium" role definition
-            Map<String, Object> roleObj = client.get()
-                    .uri(baseUrl + "/admin/realms/" + realm + "/roles/premium")
-                    .header("Authorization", "Bearer " + accessToken)
-                    .retrieve()
-                    .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-
-            if (roleObj == null || !roleObj.containsKey("id")) {
-                log.warn("Role 'premium' not found in Keycloak realm '{}'", realm);
+            // 2. Fetch the "premium" role definition (required)
+            Map<String, Object> premiumRole = fetchRealmRole(client, accessToken, ROLE_PREMIUM);
+            if (premiumRole == null) {
+                log.warn("Role '{}' not found in Keycloak realm '{}'", ROLE_PREMIUM, realm);
                 return RoleSyncStatus.FAILED;
             }
 
-            List<Map<String, Object>> roleList = List.of(roleObj);
-
-            // 3. Assign or remove role mapping
+            // 3. Assign/remove "premium" and keep "free" in sync (lowercase realm roles)
             if (assign) {
-                client.post()
-                        .uri(baseUrl + "/admin/realms/" + realm + "/users/" + userId + "/role-mappings/realm")
-                        .header("Authorization", "Bearer " + accessToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(roleList)
-                        .retrieve()
-                        .toBodilessEntity();
-                log.info("Successfully assigned 'premium' role to Keycloak user {}", userId);
+                updateRealmRoleMapping(client, accessToken, userId, premiumRole, true);
+                log.info("Successfully assigned '{}' role to Keycloak user {}", ROLE_PREMIUM, userId);
+                Map<String, Object> freeRole = fetchRealmRoleOptional(client, accessToken, ROLE_FREE);
+                if (freeRole != null) {
+                    updateRealmRoleMapping(client, accessToken, userId, freeRole, false);
+                    log.info("Successfully removed '{}' role from Keycloak user {}", ROLE_FREE, userId);
+                }
             } else {
-                client.method(org.springframework.http.HttpMethod.DELETE)
-                        .uri(baseUrl + "/admin/realms/" + realm + "/users/" + userId + "/role-mappings/realm")
-                        .header("Authorization", "Bearer " + accessToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(roleList)
-                        .retrieve()
-                        .toBodilessEntity();
-                log.info("Successfully removed 'premium' role from Keycloak user {}", userId);
+                updateRealmRoleMapping(client, accessToken, userId, premiumRole, false);
+                log.info("Successfully removed '{}' role from Keycloak user {}", ROLE_PREMIUM, userId);
+                Map<String, Object> freeRole = fetchRealmRoleOptional(client, accessToken, ROLE_FREE);
+                if (freeRole != null) {
+                    updateRealmRoleMapping(client, accessToken, userId, freeRole, true);
+                    log.info("Successfully restored '{}' role for Keycloak user {}", ROLE_FREE, userId);
+                }
             }
 
             return RoleSyncStatus.SUCCESS;
         } catch (Exception e) {
             log.warn("Error synchronizing Keycloak realm role for user {}: {}", userId, e.getMessage());
             throw new RuntimeException("Failed to synchronize Keycloak realm role for user " + userId, e);
+        }
+    }
+
+    private Map<String, Object> fetchRealmRole(RestClient client, String accessToken, String roleName) {
+        Map<String, Object> roleObj = client.get()
+                .uri(baseUrl + "/admin/realms/" + realm + "/roles/" + roleName)
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+        return (roleObj != null && roleObj.containsKey("id")) ? roleObj : null;
+    }
+
+    private Map<String, Object> fetchRealmRoleOptional(RestClient client, String accessToken, String roleName) {
+        try {
+            return fetchRealmRole(client, accessToken, roleName);
+        } catch (Exception e) {
+            log.warn("Optional role '{}' not found or unreadable in Keycloak realm '{}': {}", roleName, realm, e.getMessage());
+            return null;
+        }
+    }
+
+    private void updateRealmRoleMapping(
+            RestClient client,
+            String accessToken,
+            String userId,
+            Map<String, Object> roleObj,
+            boolean assign) {
+        List<Map<String, Object>> roleList = List.of(roleObj);
+        String uri = baseUrl + "/admin/realms/" + realm + "/users/" + userId + "/role-mappings/realm";
+        if (assign) {
+            client.post()
+                    .uri(uri)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(roleList)
+                    .retrieve()
+                    .toBodilessEntity();
+        } else {
+            client.method(org.springframework.http.HttpMethod.DELETE)
+                    .uri(uri)
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(roleList)
+                    .retrieve()
+                    .toBodilessEntity();
         }
     }
 }

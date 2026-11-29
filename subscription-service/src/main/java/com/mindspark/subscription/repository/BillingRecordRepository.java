@@ -23,4 +23,6 @@ public interface BillingRecordRepository extends JpaRepository<BillingRecord, UU
     List<BillingRecord> findTop10ByOrderByCreatedAtDesc();
 
     java.util.Optional<BillingRecord> findByExternalCheckoutId(String externalCheckoutId);
+
+    boolean existsBySubscriptionIdAndExternalCheckoutIdIsNotNull(UUID subscriptionId);
 }

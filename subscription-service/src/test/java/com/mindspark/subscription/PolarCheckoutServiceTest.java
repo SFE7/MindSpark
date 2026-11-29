@@ -99,6 +99,17 @@ class PolarCheckoutServiceTest {
                         if (cause instanceof RuntimeException re) throw re;
                         throw new PolarUnavailableException(cause.getMessage(), cause);
                     });
+            lenient().when(client.listActiveSubscriptionsFallback(any(), any(), any(Throwable.class)))
+                    .thenAnswer(invocation -> {
+                        Throwable cause = invocation.getArgument(2);
+                        if (cause instanceof RuntimeException re) throw re;
+                        throw new PolarUnavailableException(cause.getMessage(), cause);
+                    });
+            lenient().doAnswer(invocation -> {
+                        Throwable cause = invocation.getArgument(1);
+                        if (cause instanceof RuntimeException re) throw re;
+                        throw new PolarUnavailableException(cause.getMessage(), cause);
+                    }).when(client).revokeSubscriptionFallback(any(), any(Throwable.class));
             return client;
         }
 
@@ -117,6 +128,9 @@ class PolarCheckoutServiceTest {
 
     @Autowired
     private PlanRepository planRepository;
+
+    @Autowired
+    private KeycloakRoleSyncService keycloakRoleSyncService;
 
     @Autowired
     private SubscriptionRepository subscriptionRepository;
@@ -170,6 +184,17 @@ class PolarCheckoutServiceTest {
                     if (cause instanceof com.mindspark.subscription.polar.exception.PolarClientException pce) throw pce;
                     throw new PolarUnavailableException("Payment provider is temporarily unavailable: " + cause.getMessage(), cause);
                 });
+        lenient().when(polarCheckoutClient.listActiveSubscriptionsFallback(any(), any(), any(Throwable.class)))
+                .thenAnswer(invocation -> {
+                    Throwable cause = invocation.getArgument(2);
+                    if (cause instanceof com.mindspark.subscription.polar.exception.PolarClientException pce) throw pce;
+                    throw new PolarUnavailableException("Payment provider is temporarily unavailable: " + cause.getMessage(), cause);
+                });
+        lenient().doAnswer(invocation -> {
+                    Throwable cause = invocation.getArgument(1);
+                    if (cause instanceof com.mindspark.subscription.polar.exception.PolarClientException pce) throw pce;
+                    throw new PolarUnavailableException("Payment provider is temporarily unavailable: " + cause.getMessage(), cause);
+                }).when(polarCheckoutClient).revokeSubscriptionFallback(any(), any(Throwable.class));
     }
 
     // ==========================================
@@ -422,5 +447,94 @@ class PolarCheckoutServiceTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("PAYMENT_PROVIDER_UNAVAILABLE"))
                 .andExpect(jsonPath("$.message").value("Payment provider is temporarily unavailable. Please retry shortly."));
+    }
+
+    // ==========================================
+    // 5. CANCEL FALLBACK & POLAR REVOKE FAILURE
+    // ==========================================
+
+    @Test
+    @DisplayName("Cancel with NULL polarSubscriptionId looks up active Polar subscription, revokes it, and cancels locally")
+    void testCancelWithNullPolarIdFindsAndRevokesActivePolarSubscription() throws Exception {
+        String userId = "user-cancel-lookup-1";
+        Plan premium = planRepository.findByCode("PREMIUM").orElseThrow();
+        Instant now = Instant.now();
+
+        Subscription sub = subscriptionRepository.save(Subscription.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .plan(premium)
+                .status(SubscriptionStatus.ACTIVE)
+                .startedAt(now)
+                .currentPeriodStart(now)
+                .currentPeriodEnd(now.plusSeconds(86400))
+                .polarSubscriptionId(null)
+                .createdAt(now)
+                .updatedAt(now)
+                .build());
+
+        billingRecordRepository.save(BillingRecord.builder()
+                .id(UUID.randomUUID())
+                .invoiceNumber("INV-POLAR-NULL-1")
+                .userId(userId)
+                .subscriptionId(sub.getId())
+                .eventType(com.mindspark.subscription.entity.BillingEventType.SUBSCRIBE)
+                .planCode("PREMIUM")
+                .planName("Premium")
+                .amountCents(900)
+                .currency("USD")
+                .status(BillingRecordStatus.PAID)
+                .paymentMethodSummary("Polar Sandbox •••• 4242")
+                .externalCheckoutId("chk_legacy_null_sub")
+                .createdAt(now)
+                .build());
+
+        Mockito.when(polarCheckoutClient.listActiveSubscriptions(userId, null))
+                .thenReturn(List.of("sub_polar_found_1"));
+
+        mockMvc.perform(post("/api/subscriptions/cancel")
+                        .with(jwt().jwt(builder -> builder.subject(userId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planCode").value("FREE"));
+
+        Mockito.verify(polarCheckoutClient).revokeSubscription("sub_polar_found_1");
+        Mockito.verify(keycloakRoleSyncService).removePremiumRole(userId);
+        Subscription updated = subscriptionRepository.findById(sub.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(SubscriptionStatus.CANCELED);
+    }
+
+    @Test
+    @DisplayName("Cancel aborts when Polar revoke fails, leaving DB ACTIVE and Keycloak role unchanged")
+    void testCancelAbortedWhenPolarRevokeFailsLeavingDbAndKeycloakUnchanged() throws Exception {
+        String userId = "user-cancel-fail-1";
+        Plan premium = planRepository.findByCode("PREMIUM").orElseThrow();
+        Instant now = Instant.now();
+
+        Subscription sub = subscriptionRepository.save(Subscription.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .plan(premium)
+                .status(SubscriptionStatus.ACTIVE)
+                .startedAt(now)
+                .currentPeriodStart(now)
+                .currentPeriodEnd(now.plusSeconds(86400))
+                .polarSubscriptionId("sub_polar_fail_1")
+                .createdAt(now)
+                .updatedAt(now)
+                .build());
+
+        PolarCheckoutClient targetClient = org.springframework.test.util.AopTestUtils.getTargetObject(polarCheckoutClient);
+        Mockito.doThrow(new PolarUnavailableException("Polar API server error: 500"))
+                .when(targetClient).revokeSubscription("sub_polar_fail_1");
+
+        mockMvc.perform(post("/api/subscriptions/cancel")
+                        .with(jwt().jwt(builder -> builder.subject(userId))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("PAYMENT_PROVIDER_UNAVAILABLE"));
+
+        Mockito.verify(keycloakRoleSyncService, Mockito.never()).removePremiumRole(userId);
+        Subscription unchanged = subscriptionRepository.findById(sub.getId()).orElseThrow();
+        assertThat(unchanged.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(unchanged.getCanceledAt()).isNull();
     }
 }

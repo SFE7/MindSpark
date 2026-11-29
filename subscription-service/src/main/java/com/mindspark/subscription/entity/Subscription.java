@@ -53,6 +53,9 @@ public class Subscription {
     @Column(name = "canceled_at")
     private Instant canceledAt;
 
+    @Column(name = "polar_subscription_id", length = 128)
+    private String polarSubscriptionId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

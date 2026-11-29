@@ -338,6 +338,20 @@ public class SubscriptionService {
             Subscription activeSub = subscriptionRepository.findByUserIdAndStatus(userId, SubscriptionStatus.ACTIVE)
                     .orElseThrow(() -> new NoActiveSubscriptionException("No active paid subscription found to cancel."));
 
+            // Revoke in Polar first so local DB and Keycloak role remain unchanged if Polar fails
+            if (activeSub.getPolarSubscriptionId() != null && !activeSub.getPolarSubscriptionId().isBlank()) {
+                polarCheckoutClient.revokeSubscription(activeSub.getPolarSubscriptionId());
+            } else if (billingRecordRepository.existsBySubscriptionIdAndExternalCheckoutIdIsNotNull(activeSub.getId())) {
+                List<String> activePolarIds = polarCheckoutClient.listActiveSubscriptions(userId, null);
+                if (activePolarIds.isEmpty()) {
+                    log.info("no Polar subscription found for userId={}", userId);
+                } else {
+                    for (String polarId : activePolarIds) {
+                        polarCheckoutClient.revokeSubscription(polarId);
+                    }
+                }
+            }
+
             Instant now = Instant.now(clock);
             activeSub.setStatus(SubscriptionStatus.CANCELED);
             activeSub.setCanceledAt(now);
@@ -587,6 +601,17 @@ public class SubscriptionService {
                 subscriptionRepository.save(oldSub);
             }
 
+            String polarSubId = checkoutDetails.subscriptionId();
+            if (polarSubId == null || polarSubId.isBlank()) {
+                List<String> foundIds = polarCheckoutClient.listActiveSubscriptions(userId, checkoutDetails.productId());
+                if (!foundIds.isEmpty()) {
+                    polarSubId = foundIds.get(0);
+                } else {
+                    log.info("no Polar subscription found during checkout confirmation for userId={}, productId={}",
+                            userId, checkoutDetails.productId());
+                }
+            }
+
             // Create new active subscription
             Subscription newSubscription = Subscription.builder()
                     .id(UUID.randomUUID())
@@ -596,6 +621,7 @@ public class SubscriptionService {
                     .startedAt(existingActive.map(Subscription::getStartedAt).orElse(now))
                     .currentPeriodStart(now)
                     .currentPeriodEnd(periodEnd)
+                    .polarSubscriptionId(polarSubId)
                     .createdAt(now)
                     .updatedAt(now)
                     .build();

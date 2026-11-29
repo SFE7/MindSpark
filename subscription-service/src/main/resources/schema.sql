@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     current_period_start TIMESTAMP WITH TIME ZONE NOT NULL,
     current_period_end TIMESTAMP WITH TIME ZONE NOT NULL,
     canceled_at TIMESTAMP WITH TIME ZONE,
+    polar_subscription_id VARCHAR(128),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -49,5 +50,6 @@ CREATE TABLE IF NOT EXISTS billing_records (
 );
 
 ALTER TABLE billing_records ADD COLUMN IF NOT EXISTS external_checkout_id VARCHAR(128);
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS polar_subscription_id VARCHAR(128);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_billing_records_external_checkout_id ON billing_records (external_checkout_id);
 

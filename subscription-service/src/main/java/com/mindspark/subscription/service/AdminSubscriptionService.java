@@ -42,6 +42,7 @@ import com.mindspark.subscription.exception.InvalidPlanUpdateException;
 import com.mindspark.subscription.exception.NoActiveSubscriptionException;
 import com.mindspark.subscription.exception.PlanCodeExistsException;
 import com.mindspark.subscription.exception.PlanNotFoundException;
+import com.mindspark.subscription.polar.client.PolarCheckoutClient;
 import com.mindspark.subscription.repository.BillingRecordRepository;
 import com.mindspark.subscription.repository.PlanRepository;
 import com.mindspark.subscription.repository.SubscriptionRepository;
@@ -57,6 +58,7 @@ public class AdminSubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final BillingRecordRepository billingRecordRepository;
     private final KeycloakRoleSyncService keycloakRoleSyncService;
+    private final PolarCheckoutClient polarCheckoutClient;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -67,12 +69,14 @@ public class AdminSubscriptionService {
             SubscriptionRepository subscriptionRepository,
             BillingRecordRepository billingRecordRepository,
             KeycloakRoleSyncService keycloakRoleSyncService,
+            PolarCheckoutClient polarCheckoutClient,
             JdbcTemplate jdbcTemplate,
             Clock clock) {
         this.planRepository = planRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.billingRecordRepository = billingRecordRepository;
         this.keycloakRoleSyncService = keycloakRoleSyncService;
+        this.polarCheckoutClient = polarCheckoutClient;
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
     }
@@ -330,6 +334,20 @@ public class AdminSubscriptionService {
         synchronized (getInMemoryLock(cleanUserId)) {
             Subscription activeSub = subscriptionRepository.findByUserIdAndStatus(cleanUserId, SubscriptionStatus.ACTIVE)
                     .orElseThrow(() -> new NoActiveSubscriptionException("No active paid subscription found for user: " + cleanUserId));
+
+            // Revoke in Polar first so local DB and Keycloak role remain unchanged if Polar fails
+            if (activeSub.getPolarSubscriptionId() != null && !activeSub.getPolarSubscriptionId().isBlank()) {
+                polarCheckoutClient.revokeSubscription(activeSub.getPolarSubscriptionId());
+            } else if (billingRecordRepository.existsBySubscriptionIdAndExternalCheckoutIdIsNotNull(activeSub.getId())) {
+                List<String> activePolarIds = polarCheckoutClient.listActiveSubscriptions(cleanUserId, null);
+                if (activePolarIds.isEmpty()) {
+                    log.info("no Polar subscription found for userId={}", cleanUserId);
+                } else {
+                    for (String polarId : activePolarIds) {
+                        polarCheckoutClient.revokeSubscription(polarId);
+                    }
+                }
+            }
 
             Instant now = Instant.now(clock);
             activeSub.setStatus(SubscriptionStatus.CANCELED);
