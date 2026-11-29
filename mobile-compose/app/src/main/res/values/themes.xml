@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Mindspark" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Mindspark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#060A22</item>
+        <item name="android:navigationBarColor">#060A22</item>
+        <item name="android:windowBackground">#060A22</item>
+    </style>
 </resources>

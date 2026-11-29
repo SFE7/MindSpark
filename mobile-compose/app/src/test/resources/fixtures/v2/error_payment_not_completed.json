@@ -1,0 +1,5 @@
+{
+  "error": "PAYMENT_NOT_COMPLETED",
+  "message": "Payment not completed in Polar (status: open)",
+  "polarStatus": "open"
+}

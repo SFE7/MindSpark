@@ -20,6 +20,8 @@ describe('Header', () => {
       login: () => Promise.resolve(),
       register: () => Promise.resolve(),
       logout: () => Promise.resolve(),
+      updatePassword: () => Promise.resolve(),
+      deleteAccount: () => Promise.resolve(),
       isAdmin: () => false,
     };
 
@@ -105,5 +107,51 @@ describe('Header', () => {
     expect(component['isMobileMenuOpen']()).toBe(true);
     component.closeMobileMenu();
     expect(component['isMobileMenuOpen']()).toBe(false);
+  });
+
+  it('opens user dropdown when username/email trigger is clicked and invokes updatePassword / deleteAccount', async () => {
+    mockAuth.isLoggedIn = true;
+    mockUserService.currentUser.set({ id: 1, username: 'stargazer', email: 'stargazer@mindspark.app' });
+    const updateSpy = vi.spyOn(mockAuth, 'updatePassword');
+    const deleteSpy = vi.spyOn(mockAuth, 'deleteAccount');
+
+    const loggedInFixture = TestBed.createComponent(Header);
+    loggedInFixture.detectChanges();
+    await loggedInFixture.whenStable();
+
+    const el = loggedInFixture.nativeElement as HTMLElement;
+    const trigger = el.querySelector('.user-trigger') as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    expect(el.querySelector('.user-dropdown')).toBeNull();
+
+    trigger.click();
+    loggedInFixture.detectChanges();
+
+    const dropdown = el.querySelector('.user-dropdown') as HTMLElement;
+    expect(dropdown).toBeTruthy();
+    expect(dropdown.textContent).toContain('stargazer@mindspark.app');
+    expect(dropdown.textContent).toContain('Edit password');
+    expect(dropdown.textContent).toContain('Delete account');
+
+    const buttons = Array.from(dropdown.querySelectorAll('.user-dropdown-item')) as HTMLButtonElement[];
+    const editPasswordBtn = buttons.find(b => b.textContent?.includes('Edit password'));
+    const deleteAccountBtn = buttons.find(b => b.textContent?.includes('Delete account'));
+    expect(editPasswordBtn).toBeTruthy();
+    expect(deleteAccountBtn).toBeTruthy();
+
+    editPasswordBtn!.click();
+    loggedInFixture.detectChanges();
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('.user-dropdown')).toBeNull();
+
+    trigger.click();
+    loggedInFixture.detectChanges();
+    const deleteBtnAgain = Array.from(el.querySelectorAll('.user-dropdown-item')).find(b =>
+      b.textContent?.includes('Delete account')
+    ) as HTMLButtonElement;
+    deleteBtnAgain.click();
+    loggedInFixture.detectChanges();
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('.user-dropdown')).toBeNull();
   });
 });

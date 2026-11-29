@@ -1,0 +1,9 @@
+{
+  "status": "PENDING_CONFIRMATION",
+  "alreadyProcessed": false,
+  "subscription": null,
+  "billingRecordId": null,
+  "checkoutId": "chk_123456",
+  "retryAfterMs": 1500,
+  "message": "Payment confirmed by Polar and finalizing..."
+}

@@ -1,0 +1,6 @@
+{
+  "error": "PARTICIPANT_LIMIT_REACHED",
+  "message": "Participant limit reached for this room.",
+  "limit": 5,
+  "current": 5
+}

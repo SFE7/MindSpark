@@ -1,0 +1,14 @@
+{
+  "result": {
+    "ideas": [
+      {
+        "title": "Offline Queue",
+        "description": "Queue edits locally when offline."
+      }
+    ]
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

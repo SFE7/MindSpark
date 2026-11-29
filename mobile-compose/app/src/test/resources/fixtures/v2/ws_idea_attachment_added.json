@@ -1,0 +1,17 @@
+{
+  "type": "IDEA_ATTACHMENT_ADDED",
+  "attachment": {
+    "id": "55555555-5555-5555-5555-555555555555",
+    "roomId": "e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3",
+    "ideaId": "33333333-3333-3333-3333-333333333333",
+    "mediaId": "66666666-6666-6666-6666-666666666666",
+    "url": "/api/media/rooms/e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3/66666666-6666-6666-6666-666666666666",
+    "contentType": "image/png",
+    "width": 800,
+    "height": 600,
+    "uploadedById": 2,
+    "uploadedBySub": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+    "uploadedByName": "ilyesbelkahia@gmail.com",
+    "createdAt": "2026-11-29T15:10:00Z"
+  }
+}

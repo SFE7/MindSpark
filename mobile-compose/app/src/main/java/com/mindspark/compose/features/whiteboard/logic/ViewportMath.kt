@@ -10,6 +10,7 @@ data class ViewportState(
 fun clampScale(s: Float): Float = s.coerceIn(0.3f, 4.0f)
 
 fun screenToWorld(screen: Offset, vp: ViewportState, density: Float): Offset {
+    // Effective scale includes device density because the world box size (dp) is converted to pixels by Compose.
     val effectiveScale = vp.scale * density
     return Offset(
         x = (screen.x - vp.translation.x) / effectiveScale,

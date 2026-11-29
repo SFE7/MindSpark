@@ -1,0 +1,31 @@
+{
+  "result": {
+    "criteria": [
+      "Impact",
+      "Effort"
+    ],
+    "comparison": [
+      {
+        "ideaId": "33333333-3333-3333-3333-333333333333",
+        "scores": {
+          "Impact": 5,
+          "Effort": 2
+        },
+        "strengths": [
+          "Fast feedback"
+        ],
+        "weaknesses": [
+          "Initial setup"
+        ]
+      }
+    ],
+    "recommendation": {
+      "ideaId": "33333333-3333-3333-3333-333333333333",
+      "reason": "Highest impact-to-effort ratio"
+    }
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "result": {
+    "title": "CI Rollout Plan",
+    "steps": [
+      {
+        "order": 1,
+        "title": "Configure workflow",
+        "description": "Add GitHub Actions",
+        "priority": "high",
+        "relatedIdeaIds": [
+          "33333333-3333-3333-3333-333333333333"
+        ]
+      }
+    ],
+    "quickWins": [
+      "Enable branch protection"
+    ]
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "status": "ACTIVATED",
+  "alreadyProcessed": false,
+  "subscription": {
+    "planCode": "PRO",
+    "planName": "Pro",
+    "status": "ACTIVE",
+    "startedAt": "2026-11-01T00:00:00Z",
+    "currentPeriodStart": "2026-11-01T00:00:00Z",
+    "currentPeriodEnd": "2026-12-01T00:00:00Z",
+    "canceledAt": null,
+    "maxActiveRooms": 10,
+    "maxParticipantsPerRoom": 25,
+    "aiDailyLimit": 50,
+    "aiTier": "PREMIUM"
+  },
+  "billingRecordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "checkoutId": "chk_123456",
+  "retryAfterMs": null,
+  "message": "Subscription activated successfully"
+}

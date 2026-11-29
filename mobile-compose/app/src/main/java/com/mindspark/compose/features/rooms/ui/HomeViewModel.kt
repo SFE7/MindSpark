@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mindspark.compose.MindSparkApplication
+import com.mindspark.compose.core.network.apiErrorBody
 import com.mindspark.compose.features.rooms.data.RoomRepository
+import com.mindspark.compose.features.rooms.logic.sanitizeJoinCode
 import com.mindspark.compose.features.rooms.model.Room
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,12 @@ class HomeViewModel(private val repository: RoomRepository) : ViewModel() {
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _limitAlert = MutableStateFlow<LimitAlert?>(null)
+    val limitAlert: StateFlow<LimitAlert?> = _limitAlert.asStateFlow()
+
+    private val _isSubmitting = MutableStateFlow(false)
+    val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
     private val _navigateToRoom = MutableStateFlow<String?>(null)
     val navigateToRoom: StateFlow<String?> = _navigateToRoom.asStateFlow()
@@ -52,41 +60,60 @@ class HomeViewModel(private val repository: RoomRepository) : ViewModel() {
     fun create(name: String) {
         val trimmed = name.trim()
         if (trimmed.isBlank()) return
+        _limitAlert.value = null
+        _isSubmitting.value = true
         viewModelScope.launch {
             try {
                 val room = repository.createRoom(trimmed)
                 val current = (_uiState.value as? HomeUiState.Success)?.rooms ?: emptyList()
                 _uiState.value = HomeUiState.Success(current + room)
+            } catch (e: HttpException) {
+                val err = apiErrorBody(e)
+                if (e.code() == 403 && err?.code == "ROOM_LIMIT_REACHED") {
+                    val cur = err.current ?: 0
+                    val lim = err.limit ?: 0
+                    val msg = err.message ?: "Room limit reached ($cur/$lim active rooms)."
+                    _limitAlert.value = LimitAlert(current = cur, limit = lim, message = msg)
+                } else {
+                    _message.value = "Failed to create room"
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _message.value = e.message ?: "Failed to create room"
+                _message.value = "Failed to create room"
+            } finally {
+                _isSubmitting.value = false
             }
         }
     }
 
     fun join(code: String) {
-        val trimmed = code.trim()
-        if (trimmed.isBlank()) return
+        val sanitized = sanitizeJoinCode(code)
+        if (sanitized.isBlank()) return
+        _limitAlert.value = null
+        _isSubmitting.value = true
         viewModelScope.launch {
             try {
-                val room = repository.joinByCode(trimmed)
+                val room = repository.joinByCode(sanitized)
                 val current = (_uiState.value as? HomeUiState.Success)?.rooms ?: emptyList()
-                _uiState.value = HomeUiState.Success(current + room)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _message.value = e.message ?: "Failed to join room"
-            }
-        }
-    }
-
-    fun open(room: Room) {
-        viewModelScope.launch {
-            try {
-                repository.reopenRoom(room.id)
+                val updated = if (current.any { it.id == room.id }) current else current + room
+                _uiState.value = HomeUiState.Success(updated)
                 _navigateToRoom.value = room.id
+            } catch (e: HttpException) {
+                val err = apiErrorBody(e)
+                if (e.code() == 403 && err?.code == "PARTICIPANT_LIMIT_REACHED") {
+                    val cur = err.current ?: 0
+                    val lim = err.limit ?: 0
+                    _message.value = err.message ?: "This room has reached its host's participant limit ($cur/$lim)."
+                } else {
+                    _message.value = "That invitation code is not available"
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _message.value = e.message ?: "Failed to open room"
+                _message.value = "That invitation code is not available"
+            } finally {
+                _isSubmitting.value = false
             }
         }
     }
@@ -96,26 +123,39 @@ class HomeViewModel(private val repository: RoomRepository) : ViewModel() {
             try {
                 repository.deleteRoom(room.id)
                 val current = (_uiState.value as? HomeUiState.Success)?.rooms ?: emptyList()
-                _uiState.value = HomeUiState.Success(current.filter { it.id != room.id })
+                _uiState.value = HomeUiState.Success(current.filterNot { it.id == room.id })
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _message.value = e.message ?: "Failed to delete room"
+                _message.value = "Failed to delete room"
             }
         }
     }
 
-    fun navigated() {
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun messageShown() = clearMessage()
+
+    fun clearLimitAlert() {
+        _limitAlert.value = null
+    }
+
+    fun open(room: Room) {
+        _navigateToRoom.value = room.id
+    }
+
+    fun consumeNavigation() {
         _navigateToRoom.value = null
     }
 
-    fun messageShown() {
-        _message.value = null
-    }
+    fun navigated() = consumeNavigation()
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val app = (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MindSparkApplication)
+                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MindSparkApplication
                 HomeViewModel(app.container.roomRepository)
             }
         }

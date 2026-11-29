@@ -1,0 +1,21 @@
+{
+  "result": {
+    "summary": "Team aligned on automating CI.",
+    "themes": [
+      "Automation"
+    ],
+    "topIdeas": [
+      {
+        "id": "33333333-3333-3333-3333-333333333333",
+        "reason": "Most voted"
+      }
+    ],
+    "openQuestions": [
+      "Which runner tier?"
+    ]
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

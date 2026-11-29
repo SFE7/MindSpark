@@ -1,0 +1,21 @@
+{
+  "type": "CANVAS_IMAGE_ADDED",
+  "image": {
+    "id": "77777777-7777-7777-7777-777777777777",
+    "roomId": "e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3",
+    "mediaId": "88888888-8888-8888-8888-888888888888",
+    "url": "/api/media/rooms/e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3/88888888-8888-8888-8888-888888888888",
+    "contentType": "image/jpeg",
+    "x": 380.0,
+    "y": 160.0,
+    "width": 240.0,
+    "height": 180.0,
+    "naturalWidth": 1200,
+    "naturalHeight": 900,
+    "zIndex": 0,
+    "uploadedById": 2,
+    "uploadedBySub": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+    "uploadedByName": "ilyesbelkahia@gmail.com",
+    "createdAt": "2026-11-29T15:12:00Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "result": {
+    "risks": [
+      {
+        "title": "Flaky tests",
+        "description": "Intermittent failures block merges.",
+        "severity": "medium",
+        "mitigation": "Quarantine flaky specs"
+      }
+    ]
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "error": "SERVICE_UNAVAILABLE",
+  "service": "media-service",
+  "fallback": true,
+  "message": "Service is temporarily unavailable. Please retry shortly."
+}

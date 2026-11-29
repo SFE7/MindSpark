@@ -7,11 +7,19 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.util.concurrent.TimeUnit
 
 fun buildOkHttp(auth: AuthService): OkHttpClient {
     return OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(auth))
         .authenticator(TokenAuthenticator(auth))
+        .build()
+}
+
+fun buildLongTimeoutClient(base: OkHttpClient, readSeconds: Long): OkHttpClient {
+    return base.newBuilder()
+        .readTimeout(readSeconds, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
         .build()
 }
 

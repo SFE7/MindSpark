@@ -55,6 +55,30 @@ class LoginLauncher(env: EnvConfig, context: Context) {
         return authService.getAuthorizationRequestIntent(request)
     }
 
+    /** Returns an Intent that opens Keycloak's Update Password action in a browser tab. */
+    fun updatePasswordIntent(): Intent = actionIntent("UPDATE_PASSWORD")
+
+    /** Returns an Intent that opens Keycloak's Delete Account action in a browser tab. */
+    fun deleteAccountIntent(): Intent = actionIntent("delete_account")
+
+    fun actionStatus(data: Intent?): String? {
+        val resp = AuthorizationResponse.fromIntent(data ?: return null) ?: return null
+        return resp.additionalParameters["kc_action_status"]
+    }
+
+    private fun actionIntent(action: String): Intent {
+        val request = AuthorizationRequest.Builder(
+            serviceConfig,
+            "mobile",
+            ResponseTypeValues.CODE,
+            Uri.parse("com.mindspark.compose://callback")
+        )
+            .setScopes("openid", "profile", "email")
+            .setAdditionalParameters(mapOf("kc_action" to action))
+            .build()
+        return authService.getAuthorizationRequestIntent(request)
+    }
+
     /**
      * Processes the Activity result from the browser redirect.
      * No response AND no exception → user cancelled.

@@ -1,0 +1,62 @@
+{
+  "id": "99999999-9999-9999-9999-999999999999",
+  "roomId": "e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3",
+  "roomName": "Sprint Retro",
+  "invitationCode": "LD65SS",
+  "title": "Sprint Retro \u2014 2026-11-29 15:00",
+  "notes": "Key takeaways",
+  "aiSummary": "Summary of the session.",
+  "savedByUserId": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+  "savedByName": "ilyesbelkahia@gmail.com",
+  "ownerUserId": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+  "ideaCount": 1,
+  "categoryCount": 1,
+  "totalVotes": 4,
+  "participantCount": 1,
+  "createdAt": "2026-11-29T15:00:00Z",
+  "snapshotData": {
+    "roomId": "e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3",
+    "roomName": "Sprint Retro",
+    "invitationCode": "LD65SS",
+    "closed": false,
+    "createdAt": "2026-11-23T03:58:09.121536Z",
+    "ownerKeycloakId": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+    "ownerName": "ilyesbelkahia@gmail.com",
+    "participants": [
+      {
+        "keycloakId": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+        "displayName": "ilyesbelkahia@gmail.com",
+        "role": "OWNER"
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "Tech",
+        "color": "#818CF8"
+      }
+    ],
+    "ideas": [
+      {
+        "id": "33333333-3333-3333-3333-333333333333",
+        "title": "Automate CI checks",
+        "text": "Automate CI checks",
+        "categoryId": 1,
+        "categoryName": "Tech",
+        "authorName": "ilyesbelkahia@gmail.com",
+        "authorKeycloakId": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+        "voteCount": 4,
+        "createdAt": "2026-11-23T04:00:00Z",
+        "comments": [
+          {
+            "id": "44444444-4444-4444-4444-444444444444",
+            "authorName": "ilyesbelkahia@gmail.com",
+            "content": "Great idea",
+            "parentCommentId": null,
+            "createdAt": "2026-11-23T04:05:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

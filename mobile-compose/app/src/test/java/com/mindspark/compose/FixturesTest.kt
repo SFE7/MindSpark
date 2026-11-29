@@ -45,6 +45,51 @@ class FixturesTest {
         "ws_category_deleted.json"
     )
 
+    private val expectedV2Fixtures = listOf(
+        "notification_list.json",
+        "notification_item.json",
+        "snapshot_summary.json",
+        "snapshot_detail.json",
+        "plan.json",
+        "subscription_me.json",
+        "billing_record.json",
+        "payment_config_polar.json",
+        "payment_config_simulated.json",
+        "checkout_response_polar.json",
+        "checkout_confirm_activated.json",
+        "checkout_confirm_pending.json",
+        "ai_usage.json",
+        "ai_generate_ideas.json",
+        "ai_improve.json",
+        "ai_group.json",
+        "ai_action_plan.json",
+        "ai_risks.json",
+        "ai_compare.json",
+        "ai_summarize.json",
+        "vote_pool_open.json",
+        "vote_pool_closed.json",
+        "media_upload.json",
+        "room_media_bundle.json",
+        "canvas_image.json",
+        "ws_vote_pool_updated.json",
+        "ws_idea_attachment_added.json",
+        "ws_idea_attachment_removed.json",
+        "ws_canvas_image_added.json",
+        "ws_canvas_image_updated.json",
+        "ws_canvas_image_deleted.json",
+        "error_room_limit.json",
+        "error_participant_limit.json",
+        "error_room_closed_409.json",
+        "error_vote_budget.json",
+        "error_ai_daily_limit.json",
+        "error_ai_provider_busy.json",
+        "error_backend_409_no_code.json",
+        "error_backend_403_no_code.json",
+        "error_payment_not_completed.json",
+        "error_media_unsupported.json",
+        "error_gateway_503.json"
+    )
+
     @Test
     fun allExpectedFixturesExistAndAreValidJson() {
         val dir = if (File("src/test/resources/fixtures").exists()) {
@@ -63,16 +108,42 @@ class FixturesTest {
         }
 
         for (file in files) {
-            val content = file.readText().trim()
-            assertTrue("Fixture file is empty: ${file.name}", content.isNotEmpty())
-            val element = Json.parseToJsonElement(content)
-            val isValid = when (element) {
-                is JsonObject -> element.isNotEmpty()
-                is JsonArray -> element.isNotEmpty()
-                else -> false
-            }
-            assertTrue("Fixture ${file.name} must be a non-empty JSON object or array", isValid)
+            assertValidJsonFile(file)
         }
+    }
+
+    @Test
+    fun allExpectedV2FixturesExistAndAreValidJson() {
+        val dir = if (File("src/test/resources/fixtures/v2").exists()) {
+            File("src/test/resources/fixtures/v2")
+        } else {
+            File("app/src/test/resources/fixtures/v2")
+        }
+
+        assertTrue("V2 fixtures directory should exist at ${dir.absolutePath}", dir.exists() && dir.isDirectory)
+
+        val files = dir.listFiles { _, name -> name.endsWith(".json") } ?: emptyArray()
+        val fileNames = files.map { it.name }.toSet()
+
+        for (expected in expectedV2Fixtures) {
+            assertTrue("Expected v2 fixture file missing: $expected", fileNames.contains(expected))
+        }
+
+        for (file in files) {
+            assertValidJsonFile(file)
+        }
+    }
+
+    private fun assertValidJsonFile(file: File) {
+        val content = file.readText().trim()
+        assertTrue("Fixture file is empty: ${file.name}", content.isNotEmpty())
+        val element = Json.parseToJsonElement(content)
+        val isValid = when (element) {
+            is JsonObject -> element.isNotEmpty()
+            is JsonArray -> element.isNotEmpty()
+            else -> false
+        }
+        assertTrue("Fixture ${file.name} must be a non-empty JSON object or array", isValid)
     }
 
     @Test

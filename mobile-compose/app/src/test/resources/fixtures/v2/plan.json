@@ -1,0 +1,14 @@
+{
+  "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "code": "PRO",
+  "name": "Pro",
+  "description": "For growing teams",
+  "priceCents": 1900,
+  "currency": "USD",
+  "billingInterval": "MONTHLY",
+  "maxActiveRooms": 10,
+  "maxParticipantsPerRoom": 25,
+  "aiDailyLimit": 50,
+  "aiTier": "PREMIUM",
+  "sortOrder": 2
+}

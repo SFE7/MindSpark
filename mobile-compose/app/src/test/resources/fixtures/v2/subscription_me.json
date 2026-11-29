@@ -1,0 +1,13 @@
+{
+  "planCode": "PRO",
+  "planName": "Pro",
+  "status": "ACTIVE",
+  "startedAt": "2026-11-01T00:00:00Z",
+  "currentPeriodStart": "2026-11-01T00:00:00Z",
+  "currentPeriodEnd": "2026-12-01T00:00:00Z",
+  "canceledAt": null,
+  "maxActiveRooms": 10,
+  "maxParticipantsPerRoom": 25,
+  "aiDailyLimit": 50,
+  "aiTier": "PREMIUM"
+}

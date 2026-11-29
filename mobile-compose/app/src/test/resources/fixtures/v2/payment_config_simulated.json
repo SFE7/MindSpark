@@ -1,0 +1,8 @@
+{
+  "mode": "SIMULATED",
+  "provider": "SIMULATED",
+  "availablePlans": [
+    "PRO",
+    "TEAM"
+  ]
+}

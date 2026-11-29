@@ -1,0 +1,15 @@
+{
+  "type": "VOTE_POOL_UPDATED",
+  "poolId": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  "status": "OPEN",
+  "title": "Top Priorities",
+  "votesPerParticipant": 3,
+  "allowMultipleVotesPerIdea": true,
+  "tallies": [
+    {
+      "ideaId": "33333333-3333-3333-3333-333333333333",
+      "ideaTitle": "Automate CI checks",
+      "poolVotes": 1
+    }
+  ]
+}

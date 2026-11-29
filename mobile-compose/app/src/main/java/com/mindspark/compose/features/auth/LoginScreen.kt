@@ -2,6 +2,7 @@ package com.mindspark.compose.features.auth
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,24 +11,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mindspark.compose.R
 import com.mindspark.compose.core.auth.AuthUiState
 import com.mindspark.compose.core.auth.AuthViewModel
 import com.mindspark.compose.core.auth.LoginLauncher
+import com.mindspark.compose.ui.components.GlassPanel
+import com.mindspark.compose.ui.components.MsButton
+import com.mindspark.compose.ui.components.MsButtonKind
+import com.mindspark.compose.ui.components.StarfieldBackground
+import com.mindspark.compose.ui.theme.MsColors
+import com.mindspark.compose.ui.theme.MsFonts
 
 @Composable
 fun LoginScreen(
@@ -48,60 +55,79 @@ fun LoginScreen(
         )
     }
 
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    StarfieldBackground(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 32.dp),
+                .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "mindspark",
-                fontFamily = FontFamily.Serif,
-                fontSize = 42.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Collaborative Whiteboard",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            when (val state = uiState) {
-                is AuthUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        color = MaterialTheme.colorScheme.primary
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.mindspark_mascot),
+                        contentDescription = "MindSpark",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(88.dp)
                     )
-                }
-                else -> {
-                    Button(
-                        onClick = { launcher.launch(loginLauncher.authIntent()) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "MindSpark",
+                        color = MsColors.Text,
+                        fontFamily = MsFonts.Display,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 28.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Collaborative whiteboarding & brainstorming",
+                        color = MsColors.TextSecondary,
+                        fontFamily = MsFonts.Body,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    val isBusy = uiState is AuthUiState.Loading
+                    MsButton(
+                        onClick = {
+                            launcher.launch(loginLauncher.authIntent())
+                        },
+                        enabled = !isBusy,
+                        kind = MsButtonKind.Primary,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Log In",
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = "Sign in with MindSpark",
+                                fontFamily = MsFonts.Body,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                        }
                     }
 
-                    if (state is AuthUiState.Error) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                    val errorMessage = (uiState as? AuthUiState.Error)?.message
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = state.message,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
+                            text = errorMessage,
+                            color = MsColors.Error,
+                            fontFamily = MsFonts.Body,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }

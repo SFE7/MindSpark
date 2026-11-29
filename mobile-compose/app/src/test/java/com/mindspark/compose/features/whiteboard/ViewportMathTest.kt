@@ -44,8 +44,8 @@ class ViewportMathTest {
     @Test
     fun ideaTopLeftCentersCard() {
         val topLeft = ideaTopLeft(500f, 250f)
-        assertEquals(395f, topLeft.x, 0.001f)
-        assertEquals(195f, topLeft.y, 0.001f)
+        assertEquals(390f, topLeft.x, 0.001f)
+        assertEquals(190f, topLeft.y, 0.001f)
     }
 
     @Test

@@ -1,0 +1,6 @@
+{
+  "timestamp": "2026-11-29T15:57:32.738Z",
+  "status": 409,
+  "error": "Conflict",
+  "path": "/api/rooms/e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3/canvas-images"
+}

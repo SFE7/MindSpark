@@ -27,7 +27,7 @@ import com.mindspark.ai.feature.actionplan.dto.ActionPlanRequest;
 import com.mindspark.ai.feature.compare.dto.CompareIdeasRequest;
 import com.mindspark.ai.feature.generate.dto.GenerateIdeasRequest;
 import com.mindspark.ai.feature.group.dto.GroupIdeasRequest;
-import com.mindspark.ai.feature.improve.dto.ImproveIdeaRequest;
+import com.mindspark.ai.improve.dto.ImproveIdeaRequest;
 import com.mindspark.ai.feature.prompt.AiPromptBuilders;
 import com.mindspark.ai.feature.risks.dto.FindRisksRequest;
 import com.mindspark.ai.feature.summarize.dto.SummarizeSessionRequest;

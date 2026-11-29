@@ -1,18 +1,28 @@
 package com.mindspark.compose.features.whiteboard.logic
 
 import androidx.compose.ui.graphics.Color
-import com.mindspark.compose.ui.theme.Ink
+import androidx.compose.ui.graphics.compositeOver
+import com.mindspark.compose.ui.theme.MsColors
 
 data class PaletteColor(val name: String, val color: Color, val hex: String)
 
+const val DEFAULT_DRAW_COLOR = "#E2E8F0"
+const val DEFAULT_IDEA_COLOR = "#6F82F2"
+
+private val MistColor = Color(0xFFE2E8F0)
+
 val palette: List<PaletteColor> = listOf(
-    PaletteColor("Ink", Color(0xFF273B3B), "#273b3b"),
-    PaletteColor("Coral", Color(0xFFED8D74), "#ed8d74"),
-    PaletteColor("Butter", Color(0xFFF3C96B), "#f3c96b"),
-    PaletteColor("Sage", Color(0xFF9FC9A9), "#9fc9a9"),
-    PaletteColor("Sky", Color(0xFF9DC7D8), "#9dc7d8"),
-    PaletteColor("Lilac", Color(0xFFB9ADD5), "#b9add5"),
+    PaletteColor("Mist", MistColor, "#E2E8F0"),
+    PaletteColor("Periwinkle", Color(0xFF6F82F2), "#6F82F2"),
+    PaletteColor("Coral", Color(0xFFFF9A8F), "#FF9A8F"),
+    PaletteColor("Gold", Color(0xFFFFC83D), "#FFC83D"),
+    PaletteColor("Mint", Color(0xFF34D399), "#34D399"),
+    PaletteColor("Lilac", Color(0xFFA78BFA), "#A78BFA"),
 )
+
+fun renderColor(hex: String): String {
+    return if (hex.equals("#273b3b", ignoreCase = true)) DEFAULT_DRAW_COLOR else hex
+}
 
 fun colorFromHex(hex: String): Color {
     return try {
@@ -24,6 +34,16 @@ fun colorFromHex(hex: String): Color {
         ).toInt()
         Color(argb)
     } catch (e: Exception) {
-        Ink
+        MistColor
     }
+}
+
+fun ideaCardFill(ideaHex: String): Color {
+    val base = colorFromHex(ideaHex.ifBlank { DEFAULT_IDEA_COLOR })
+    return base.copy(alpha = 0.18f).compositeOver(MsColors.Surface)
+}
+
+fun ideaCardBorder(ideaHex: String): Color {
+    val base = colorFromHex(ideaHex.ifBlank { DEFAULT_IDEA_COLOR })
+    return base.copy(alpha = 0.70f)
 }

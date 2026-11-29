@@ -23,6 +23,7 @@ export class Header implements OnInit, OnDestroy {
   protected readonly notifications = this.notificationService.notifications;
   protected readonly unreadCount = this.notificationService.unreadCount;
   protected readonly isPanelOpen = signal<boolean>(false);
+  protected readonly isUserMenuOpen = signal<boolean>(false);
   protected readonly isMobileMenuOpen = signal<boolean>(false);
 
   ngOnInit(): void {
@@ -50,6 +51,7 @@ export class Header implements OnInit, OnDestroy {
     const nextState = !this.isPanelOpen();
     this.isPanelOpen.set(nextState);
     if (nextState) {
+      this.closeUserMenu();
       this.notificationService.loadNotifications();
     }
   }
@@ -58,11 +60,25 @@ export class Header implements OnInit, OnDestroy {
     this.isPanelOpen.set(false);
   }
 
+  toggleUserMenu(event?: Event): void {
+    event?.stopPropagation();
+    const nextState = !this.isUserMenuOpen();
+    this.isUserMenuOpen.set(nextState);
+    if (nextState) {
+      this.closePanel();
+    }
+  }
+
+  closeUserMenu(): void {
+    this.isUserMenuOpen.set(false);
+  }
+
   toggleMobileMenu(event?: Event): void {
     event?.stopPropagation();
     this.isMobileMenuOpen.update(open => !open);
     if (this.isMobileMenuOpen()) {
       this.closePanel();
+      this.closeUserMenu();
     }
   }
 
@@ -115,9 +131,25 @@ export class Header implements OnInit, OnDestroy {
       if (this.isPanelOpen()) {
         this.closePanel();
       }
+      if (this.isUserMenuOpen()) {
+        this.closeUserMenu();
+      }
       if (this.isMobileMenuOpen()) {
         this.closeMobileMenu();
       }
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isPanelOpen()) {
+      this.closePanel();
+    }
+    if (this.isUserMenuOpen()) {
+      this.closeUserMenu();
+    }
+    if (this.isMobileMenuOpen()) {
+      this.closeMobileMenu();
     }
   }
 
@@ -127,6 +159,18 @@ export class Header implements OnInit, OnDestroy {
 
   register(): void {
     void this.auth.register();
+  }
+
+  updatePassword(): void {
+    this.closeUserMenu();
+    this.closeMobileMenu();
+    void this.auth.updatePassword();
+  }
+
+  deleteAccount(): void {
+    this.closeUserMenu();
+    this.closeMobileMenu();
+    void this.auth.deleteAccount();
   }
 
   logout(): void {

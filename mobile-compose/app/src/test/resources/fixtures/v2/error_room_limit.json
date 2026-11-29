@@ -1,0 +1,7 @@
+{
+  "error": "ROOM_LIMIT_REACHED",
+  "message": "Active room limit reached for your plan.",
+  "limit": 3,
+  "current": 3,
+  "upgradeRequired": true
+}

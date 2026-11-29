@@ -1,4 +1,4 @@
-package com.mindspark.ai.feature.improve.dto;
+package com.mindspark.ai.improve.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

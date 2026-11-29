@@ -1,0 +1,12 @@
+{
+  "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "invoiceNumber": "INV-2026-0001",
+  "eventType": "SUBSCRIBE",
+  "planCode": "PRO",
+  "planName": "Pro",
+  "amountCents": 1900,
+  "currency": "USD",
+  "status": "PAID",
+  "paymentMethodSummary": "Polar Sandbox \u2022\u2022\u2022\u2022 4242",
+  "createdAt": "2026-11-01T00:00:00Z"
+}

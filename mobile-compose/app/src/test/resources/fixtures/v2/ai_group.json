@@ -1,0 +1,18 @@
+{
+  "result": {
+    "groups": [
+      {
+        "name": "DevOps",
+        "ideaIds": [
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "rationale": "CI/CD improvements"
+      }
+    ],
+    "ungroupedIds": []
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

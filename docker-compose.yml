@@ -185,6 +185,8 @@ services:
     environment:
       SERVER_PORT: 8081
       JAVA_TOOL_OPTIONS: "-Xmx256m"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP}
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
@@ -240,6 +242,8 @@ services:
       SERVER_PORT: 8083
       JAVA_TOOL_OPTIONS: "-Xmx192m"
       CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
       SPRING_DATASOURCE_URL: jdbc:postgresql://subscription-db:5432/${SUBSCRIPTION_DB_NAME:-subscription_db}
@@ -306,6 +310,8 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP}
       SPRING_DATASOURCE_URL: jdbc:postgresql://session-db:5432/${SESSION_DB_NAME:-session_db}
       SPRING_DATASOURCE_USERNAME: ${SESSION_DB_USER:-session_user}
       SPRING_DATASOURCE_PASSWORD: ${SESSION_DB_PASSWORD:-session_dev_pass}
@@ -341,6 +347,8 @@ services:
       SERVER_PORT: 8085
       JAVA_TOOL_OPTIONS: "-Xmx192m"
       CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
       BACKEND_SERVICE_URL: http://backend:8082
@@ -403,6 +411,8 @@ services:
       PORT: 8086
       NOTIFICATION_DB_PATH: /data/notifications.db
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_IP_ADDRESS: ${HOST_IP}
       EUREKA_URL: http://discovery-server:8761/eureka
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/mindspark/protocol/openid-connect/certs
       KEYCLOAK_ISSUER_URI: http://${HOST_IP:-localhost}:8180/realms/mindspark

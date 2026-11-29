@@ -1,0 +1,13 @@
+{
+  "result": {
+    "title": "Automate CI checks",
+    "text": "Run unit and lint checks on every PR.",
+    "changes": [
+      "Added concrete trigger"
+    ]
+  },
+  "meta": {
+    "model": "gemini-2.5-flash",
+    "tier": "FREE"
+  }
+}

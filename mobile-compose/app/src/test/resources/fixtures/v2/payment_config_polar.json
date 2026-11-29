@@ -1,0 +1,8 @@
+{
+  "mode": "POLAR_SANDBOX",
+  "provider": "POLAR",
+  "availablePlans": [
+    "PRO",
+    "TEAM"
+  ]
+}

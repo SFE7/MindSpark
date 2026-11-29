@@ -7,3 +7,9 @@ sealed interface HomeUiState {
     data class Success(val rooms: List<Room>) : HomeUiState
     data class Error(val message: String, val isConnection: Boolean) : HomeUiState
 }
+
+data class LimitAlert(
+    val current: Int,
+    val limit: Int,
+    val message: String
+)

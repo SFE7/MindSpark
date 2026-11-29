@@ -1,0 +1,5 @@
+{
+  "error": "PROVIDER_BUSY",
+  "message": "The AI provider is currently busy. Please try again in a minute.",
+  "retryAfterSeconds": 60
+}

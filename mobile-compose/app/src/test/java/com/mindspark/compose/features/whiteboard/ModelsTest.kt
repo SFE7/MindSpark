@@ -12,7 +12,6 @@ import com.mindspark.compose.features.whiteboard.model.StrokeElement
 import com.mindspark.compose.features.whiteboard.model.UnknownElement
 import com.mindspark.compose.features.whiteboard.model.toElement
 import com.mindspark.compose.features.whiteboard.model.toRequest
-import com.mindspark.compose.ui.theme.Ink
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -142,11 +141,11 @@ class ModelsTest {
     }
 
     @Test
-    fun colorFromHexConvertsValidAndFallsBackToInk() {
+    fun colorFromHexConvertsValidAndFallsBackToMist() {
         val red = colorFromHex("#ff0000")
         assertEquals(Color.Red.copy(alpha = 1f), red)
 
         val bad = colorFromHex("nope")
-        assertEquals(Ink, bad)
+        assertEquals(Color(0xFFE2E8F0), bad)
     }
 }

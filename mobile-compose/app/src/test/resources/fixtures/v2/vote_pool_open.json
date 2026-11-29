@@ -1,0 +1,25 @@
+{
+  "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  "roomId": "e3787cab-d1ae-4fd5-9f0a-d803cae5d4f3",
+  "title": "Top Priorities",
+  "votesPerParticipant": 3,
+  "allowMultipleVotesPerIdea": true,
+  "status": "OPEN",
+  "createdById": 2,
+  "createdBySub": "d93b8ec5-d33b-4b6a-9804-da076a35326a",
+  "createdByName": "ilyesbelkahia@gmail.com",
+  "createdAt": "2026-11-29T15:05:00Z",
+  "closedAt": null,
+  "myVotesUsed": 1,
+  "myVotesRemaining": 2,
+  "myVotesByIdeaId": {
+    "33333333-3333-3333-3333-333333333333": 1
+  },
+  "tallies": [
+    {
+      "ideaId": "33333333-3333-3333-3333-333333333333",
+      "ideaTitle": "Automate CI checks",
+      "poolVotes": 1
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mode": "POLAR_SANDBOX",
+  "provider": "POLAR",
+  "checkoutId": "chk_123456",
+  "checkoutUrl": "https://sandbox-api.polar.sh/v1/checkout-links/chk_123456",
+  "planCode": "PRO",
+  "message": null
+}

@@ -1,38 +1,36 @@
 package com.mindspark.compose.features.rooms.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,222 +39,187 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mindspark.compose.BuildConfig
-import com.mindspark.compose.core.auth.AuthUiState
-import com.mindspark.compose.core.auth.AuthViewModel
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mindspark.compose.features.rooms.logic.isCompleteJoinCode
 import com.mindspark.compose.features.rooms.model.Room
+import com.mindspark.compose.ui.ConnectionErrorView
+import com.mindspark.compose.ui.EmptyView
+import com.mindspark.compose.ui.LoadingView
+import com.mindspark.compose.ui.components.GlassPanel
+import com.mindspark.compose.ui.components.MindSparkWordmark
+import com.mindspark.compose.ui.components.MsButton
+import com.mindspark.compose.ui.components.MsButtonKind
+import com.mindspark.compose.ui.components.MsDialog
+import com.mindspark.compose.ui.components.MsTextField
+import com.mindspark.compose.ui.components.OtpField
+import com.mindspark.compose.ui.components.StarfieldBackground
+import com.mindspark.compose.ui.theme.MsColors
+import com.mindspark.compose.ui.theme.MsFonts
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenRoom: (String) -> Unit,
     onSignOut: () -> Unit,
+    onUpgrade: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
-    authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    val authState by authViewModel.uiState.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val navigateToRoom by viewModel.navigateToRoom.collectAsState()
-
-    val currentUserId = (authState as? AuthUiState.SignedIn)?.user?.id ?: 0L
-    val username = (authState as? AuthUiState.SignedIn)?.user?.username ?: ""
-
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // Resume refresh hook
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refresh()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    // Transient message snackbar
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.messageShown()
-        }
-    }
-
-    // Navigation trigger (one-shot)
-    LaunchedEffect(navigateToRoom) {
-        navigateToRoom?.let { roomId ->
-            onOpenRoom(roomId)
-            viewModel.navigated()
-        }
-    }
-
-    HomeScreenContent(
-        uiState = uiState,
-        currentUserId = currentUserId,
-        username = username,
-        onRefresh = { viewModel.refresh() },
-        onCreate = { viewModel.create(it) },
-        onJoin = { viewModel.join(it) },
-        onOpenRoom = { room -> viewModel.open(room) },
-        onDeleteRoom = { room -> viewModel.delete(room) },
-        onSignOut = onSignOut,
-        snackbarHostState = snackbarHostState
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HomeScreenContent(
-    uiState: HomeUiState,
-    currentUserId: Long,
-    username: String,
-    onRefresh: () -> Unit,
-    onCreate: (String) -> Unit,
-    onJoin: (String) -> Unit,
-    onOpenRoom: (Room) -> Unit,
-    onDeleteRoom: (Room) -> Unit,
-    onSignOut: () -> Unit,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    currentUserId: Long? = null,
     modifier: Modifier = Modifier
 ) {
-    var showChoiceDialog by remember { mutableStateOf(false) }
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var showJoinDialog by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
+    val message by viewModel.message.collectAsState()
+    val limitAlert by viewModel.limitAlert.collectAsState()
+    val isSubmitting by viewModel.isSubmitting.collectAsState()
+    val navigateToRoom by viewModel.navigateToRoom.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
+
+    var createName by remember { mutableStateOf("") }
+    var joinCode by remember { mutableStateOf("") }
+    var roomToDelete by remember { mutableStateOf<Room?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(navigateToRoom) {
+        val roomId = navigateToRoom
+        if (roomId != null) {
+            viewModel.consumeNavigation()
+            joinCode = ""
+            onOpenRoom(roomId)
+        }
+    }
+
+    LaunchedEffect(message) {
+        val msg = message
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearMessage()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "mindspark",
-                            fontFamily = FontFamily.Serif,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        if (username.isNotEmpty()) {
-                            Text(
-                                text = username,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh"
-                        )
-                    }
-                    IconButton(onClick = onSignOut) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Sign out"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showChoiceDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add room"
-                )
-            }
-        }
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (uiState) {
+        StarfieldBackground(modifier = Modifier.fillMaxSize()) {
+            when (val state = uiState) {
                 is HomeUiState.Loading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
+                    LoadingView(modifier = Modifier.padding(innerPadding))
                 }
                 is HomeUiState.Error -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val errorText = if (uiState.isConnection) {
-                            "Cannot connect to server at ${BuildConfig.HOST_IP}:8080.\nCheck network and verify server is running."
-                        } else {
-                            uiState.message
-                        }
-                        Text(
-                            text = errorText,
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onRefresh) {
-                            Text("Retry")
-                        }
-                    }
+                    ConnectionErrorView(
+                        message = state.message,
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.padding(innerPadding)
+                    )
                 }
                 is HomeUiState.Success -> {
-                    if (uiState.rooms.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No rooms yet.\nTap + to create or join a room.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        item(key = "hero") {
+                            HomeHero()
+                        }
+
+                        item(key = "create_card") {
+                            CreateRoomCard(
+                                name = createName,
+                                onNameChange = { createName = it },
+                                isSubmitting = isSubmitting,
+                                onCreate = {
+                                    viewModel.create(createName)
+                                    createName = ""
+                                }
                             )
                         }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(
-                                items = uiState.rooms,
-                                key = { it.id }
-                            ) { room ->
-                                val isOwner = room.owner?.id == currentUserId
+
+                        item(key = "join_card") {
+                            JoinRoomCard(
+                                code = joinCode,
+                                onCodeChange = { joinCode = it },
+                                isSubmitting = isSubmitting,
+                                onJoin = { viewModel.join(joinCode) }
+                            )
+                        }
+
+                        if (limitAlert != null) {
+                            item(key = "limit_alert") {
+                                LimitAlertCard(
+                                    alert = limitAlert!!,
+                                    onUpgrade = onUpgrade
+                                )
+                            }
+                        }
+
+                        item(key = "rooms_header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Your rooms",
+                                    color = MsColors.Text,
+                                    fontFamily = MsFonts.Display,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(MsColors.SurfaceRaised)
+                                        .border(1.dp, MsColors.Border, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "${state.rooms.size}",
+                                        color = MsColors.PrimaryLight,
+                                        fontFamily = MsFonts.Mono,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (state.rooms.isEmpty()) {
+                            item(key = "empty_rooms") {
+                                EmptyView()
+                            }
+                        } else {
+                            itemsIndexed(
+                                items = state.rooms,
+                                key = { _, room -> room.id }
+                            ) { index, room ->
                                 RoomCard(
                                     room = room,
-                                    isOwner = isOwner,
-                                    onClick = { onOpenRoom(room) },
-                                    onDelete = { onDeleteRoom(room) }
+                                    index = index,
+                                    currentUserId = currentUserId,
+                                    onOpen = { onOpenRoom(room.id) },
+                                    onCopyCode = {
+                                        clipboard.setText(AnnotatedString(room.invitationCode))
+                                    },
+                                    onDelete = { roomToDelete = room }
                                 )
                             }
                         }
@@ -266,61 +229,202 @@ fun HomeScreenContent(
         }
     }
 
-    if (showChoiceDialog) {
-        AlertDialog(
-            onDismissRequest = { showChoiceDialog = false },
-            title = { Text("Add Room") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            showChoiceDialog = false
-                            showCreateDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Create room")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showChoiceDialog = false
-                            showJoinDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Join with code")
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showChoiceDialog = false }) {
+    val pendingDelete = roomToDelete
+    if (pendingDelete != null) {
+        MsDialog(onDismissRequest = { roomToDelete = null }) {
+            Text(
+                text = "Delete room?",
+                color = MsColors.Text,
+                fontFamily = MsFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Delete \"${pendingDelete.name}\"? This cannot be undone.",
+                color = MsColors.TextSecondary,
+                fontFamily = MsFonts.Body,
+                fontSize = 14.sp
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                MsButton(onClick = { roomToDelete = null }, kind = MsButtonKind.Ghost) {
                     Text("Cancel")
                 }
+                MsButton(
+                    onClick = {
+                        viewModel.delete(pendingDelete)
+                        roomToDelete = null
+                    },
+                    kind = MsButtonKind.Coral
+                ) {
+                    Text("Delete")
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeHero() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = buildAnnotatedString {
+                append("Turn bright ")
+                withStyle(SpanStyle(color = MsColors.Gold)) {
+                    append("sparks")
+                }
+                append(" into momentum.")
+            },
+            color = MsColors.Text,
+            fontFamily = MsFonts.Display,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 26.sp,
+            lineHeight = 32.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Open a room, invite your crew, and shape the best ideas together.",
+            color = MsColors.TextSecondary,
+            fontFamily = MsFonts.Body,
+            fontSize = 14.sp
         )
     }
+}
 
-    if (showCreateDialog) {
-        CreateRoomDialog(
-            onDismiss = { showCreateDialog = false },
-            onConfirm = { name ->
-                showCreateDialog = false
-                onCreate(name)
+@Composable
+private fun CreateRoomCard(
+    name: String,
+    onNameChange: (String) -> Unit,
+    isSubmitting: Boolean,
+    onCreate: () -> Unit
+) {
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Create a room",
+                color = MsColors.Text,
+                fontFamily = MsFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            MsTextField(
+                value = name,
+                onValueChange = onNameChange,
+                placeholder = "Room name (e.g. Sprint Retro)",
+                enabled = !isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (name.isNotBlank() && !isSubmitting) onCreate() }
+                )
+            )
+            MsButton(
+                onClick = onCreate,
+                enabled = name.isNotBlank() && !isSubmitting,
+                kind = MsButtonKind.Primary,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Create Room",
+                    fontFamily = MsFonts.Body,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-        )
+        }
     }
+}
 
-    if (showJoinDialog) {
-        JoinRoomDialog(
-            onDismiss = { showJoinDialog = false },
-            onConfirm = { code ->
-                showJoinDialog = false
-                onJoin(code)
+@Composable
+private fun JoinRoomCard(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    isSubmitting: Boolean,
+    onJoin: () -> Unit
+) {
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Join with a code",
+                color = MsColors.Text,
+                fontFamily = MsFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OtpField(
+                code = code,
+                onChange = onCodeChange,
+                enabled = !isSubmitting,
+                onDone = { if (isCompleteJoinCode(code) && !isSubmitting) onJoin() }
+            )
+            MsButton(
+                onClick = onJoin,
+                enabled = isCompleteJoinCode(code) && !isSubmitting,
+                kind = MsButtonKind.Coral,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Join Room",
+                    fontFamily = MsFonts.Body,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun LimitAlertCard(
+    alert: LimitAlert,
+    onUpgrade: () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MsColors.Gold.copy(alpha = 0.12f))
+            .border(1.dp, MsColors.Gold, shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "Room limit reached (${alert.current}/${alert.limit} active rooms)",
+            color = MsColors.Gold,
+            fontFamily = MsFonts.Display,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp
+        )
+        Text(
+            text = alert.message,
+            color = MsColors.TextSecondary,
+            fontFamily = MsFonts.Body,
+            fontSize = 13.sp
+        )
+        Text(
+            text = "Upgrade Plan →",
+            color = MsColors.Gold,
+            fontFamily = MsFonts.Body,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clickable(onClick = onUpgrade)
         )
     }
 }

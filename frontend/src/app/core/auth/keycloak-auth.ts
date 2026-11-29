@@ -79,6 +79,14 @@ export class KeycloakAuth {
     return this.keycloak.login({ prompt: 'login' });
   }
 
+  updatePassword(): Promise<void> {
+    return this.keycloak.login({ action: 'UPDATE_PASSWORD' });
+  }
+
+  deleteAccount(): Promise<void> {
+    return this.keycloak.login({ action: 'delete_account' });
+  }
+
   register(): Promise<void> {
     if (typeof this.keycloak.register === 'function') {
       return this.keycloak.register({ redirectUri: window.location.origin });
