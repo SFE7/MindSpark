@@ -46,6 +46,7 @@ import com.mindspark.subscription.polar.dto.PolarCheckoutResponse;
 import com.mindspark.subscription.polar.exception.CheckoutOwnershipMismatchException;
 import com.mindspark.subscription.polar.exception.InvalidReturnOriginException;
 import com.mindspark.subscription.polar.exception.PaymentNotCompletedException;
+import com.mindspark.subscription.polar.exception.PolarClientException;
 import com.mindspark.subscription.polar.exception.PolarUnavailableException;
 import com.mindspark.subscription.polar.exception.UnknownPolarProductException;
 import com.mindspark.subscription.repository.BillingRecordRepository;
@@ -603,12 +604,17 @@ public class SubscriptionService {
 
             String polarSubId = checkoutDetails.subscriptionId();
             if (polarSubId == null || polarSubId.isBlank()) {
-                List<String> foundIds = polarCheckoutClient.listActiveSubscriptions(userId, checkoutDetails.productId());
-                if (!foundIds.isEmpty()) {
-                    polarSubId = foundIds.get(0);
-                } else {
-                    log.info("no Polar subscription found during checkout confirmation for userId={}, productId={}",
-                            userId, checkoutDetails.productId());
+                try {
+                    List<String> foundIds = polarCheckoutClient.listActiveSubscriptions(userId, checkoutDetails.productId());
+                    if (!foundIds.isEmpty()) {
+                        polarSubId = foundIds.get(0);
+                    } else {
+                        log.info("no Polar subscription found during checkout confirmation for userId={}, productId={}",
+                                userId, checkoutDetails.productId());
+                    }
+                } catch (PolarClientException | PolarUnavailableException e) {
+                    log.warn("Could not look up Polar subscription id during checkout confirmation for userId={}: {}",
+                            userId, e.getMessage());
                 }
             }
 

@@ -308,4 +308,26 @@ class BillingViewModelTest {
         val cleared = vm.uiState.value as BillingUiState.Ready
         assertNull(cleared.error)
     }
+
+    @Test
+    fun `loadAll after reset transitions from Loading back to Ready`() = runTest {
+        val store = InMemoryPendingStore { 1000L }
+        val api = baseApi()
+        val vm = BillingViewModel(
+            repository = BillingRepository(api, EnvConfig("192.168.1.20")),
+            pendingStore = store,
+            refreshToken = { true },
+            clock = { 1000L },
+            ioDispatcher = dispatcher
+        )
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value is BillingUiState.Ready)
+
+        vm.reset()
+        assertEquals(BillingUiState.Loading, vm.uiState.value)
+
+        vm.loadAll()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value is BillingUiState.Ready)
+    }
 }

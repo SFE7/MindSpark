@@ -11,6 +11,7 @@ import com.mindspark.compose.features.billing.model.Plan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +41,7 @@ class BillingViewModel(
     private val _simulatedPlan = MutableStateFlow<Plan?>(null)
     val simulatedPlan: StateFlow<Plan?> = _simulatedPlan.asStateFlow()
 
+    private var loadJob: Job? = null
     private var verifyInFlight = false
     private var verifyingUi = false
     private var pendingNotice: String? = null
@@ -50,7 +52,8 @@ class BillingViewModel(
     }
 
     fun loadAll() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             if (_uiState.value !is BillingUiState.Ready) {
                 _uiState.value = BillingUiState.Loading
             }
@@ -251,6 +254,8 @@ class BillingViewModel(
     }
 
     fun reset() {
+        loadJob?.cancel()
+        loadJob = null
         pendingStore.clear()
         verifyInFlight = false
         verifyingUi = false

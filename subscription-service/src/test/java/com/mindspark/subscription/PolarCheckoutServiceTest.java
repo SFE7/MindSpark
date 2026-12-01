@@ -537,4 +537,35 @@ class PolarCheckoutServiceTest {
         assertThat(unchanged.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(unchanged.getCanceledAt()).isNull();
     }
+
+    @Test
+    void confirmCheckout_activatesEvenWhenListActiveSubscriptionsThrowsInsufficientScope() throws Exception {
+        String checkoutId = "chk_scope_403";
+        PolarCheckoutDetails details = new PolarCheckoutDetails(
+                checkoutId,
+                "succeeded",
+                "prod_premium_123",
+                900,
+                "USD",
+                "user-scope-1",
+                "scope1@example.com",
+                Map.of("user_id", "user-scope-1", "plan_code", "PREMIUM")
+        );
+        Mockito.when(polarCheckoutClient.getCheckout(checkoutId)).thenReturn(details);
+        Mockito.when(polarCheckoutClient.listActiveSubscriptions("user-scope-1", "prod_premium_123"))
+                .thenThrow(new com.mindspark.subscription.polar.exception.PolarClientException(
+                        "Polar API client error: 403 FORBIDDEN - insufficient_scope"));
+
+        mockMvc.perform(post("/api/subscriptions/checkout/confirm")
+                        .with(jwt().jwt(builder -> builder.subject("user-scope-1")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CheckoutConfirmRequest(checkoutId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVATED"))
+                .andExpect(jsonPath("$.subscription.planCode").value("PREMIUM"));
+
+        Subscription activated = subscriptionRepository.findByUserIdAndStatus("user-scope-1", SubscriptionStatus.ACTIVE)
+                .orElseThrow();
+        assertThat(activated.getPolarSubscriptionId()).isNull();
+    }
 }

@@ -77,6 +77,7 @@ fun MindSparkApp() {
             sessionReset.onAuthState(authState)
             when (authState) {
                 is AuthUiState.SignedIn -> {
+                    billingViewModel.loadAll()
                     if (navController.currentDestination?.route == Routes.LOGIN ||
                         navController.currentDestination?.route == null
                     ) {

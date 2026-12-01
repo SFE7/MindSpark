@@ -74,6 +74,12 @@ fun BillingScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(Unit) {
+        if (state is BillingUiState.Loading) {
+            viewModel.loadAll()
+        }
+    }
+
     LaunchedEffect(openBrowser) {
         val url = openBrowser ?: return@LaunchedEffect
         if (onOpenBrowser != null) {
