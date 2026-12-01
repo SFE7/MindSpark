@@ -16,7 +16,8 @@ sealed interface BillingUiState {
         val notice: String? = null,
         val error: String? = null,
         val verifying: Boolean = false,
-        val submitting: Boolean = false
+        val submitting: Boolean = false,
+        val hasPendingCheckout: Boolean = false
     ) : BillingUiState
     data class Error(val message: String) : BillingUiState
 }

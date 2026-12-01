@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.mindspark.compose.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -102,6 +104,7 @@ fun BillingScreen(
                     onDismissBrowserError = { browserError = null },
                     onRetryVerification = { viewModel.verifyPending() },
                     onDismissNotice = { viewModel.dismissPending() },
+                    onDismissError = { viewModel.dismissError() },
                     onCancelClick = { showCancelDialog = true },
                     onPlanAction = { viewModel.openCheckout(it) }
                 )
@@ -165,6 +168,7 @@ private fun BillingReadyContent(
     onDismissBrowserError: () -> Unit,
     onRetryVerification: () -> Unit,
     onDismissNotice: () -> Unit,
+    onDismissError: () -> Unit,
     onCancelClick: () -> Unit,
     onPlanAction: (Plan) -> Unit
 ) {
@@ -180,7 +184,7 @@ private fun BillingReadyContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Plans & Billing",
+                    text = stringResource(R.string.billing_title),
                     color = MsColors.Text,
                     fontFamily = MsFonts.Display,
                     fontWeight = FontWeight.Bold,
@@ -228,9 +232,6 @@ private fun BillingReadyContent(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = onRetryVerification) {
-                                Text("Retry verification", color = MsColors.Primary, fontFamily = MsFonts.Body)
-                            }
                             TextButton(onClick = onDismissNotice) {
                                 Text("Dismiss", color = MsColors.TextMuted, fontFamily = MsFonts.Body)
                             }
@@ -244,20 +245,27 @@ private fun BillingReadyContent(
         if (errText != null) {
             item {
                 GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Text(
                             text = errText,
                             color = MsColors.Error,
-                            fontFamily = MsFonts.Body,
-                            modifier = Modifier.weight(1f)
+                            fontFamily = MsFonts.Body
                         )
-                        if (browserError != null) {
-                            TextButton(onClick = onDismissBrowserError) {
-                                Text("Dismiss", color = MsColors.TextMuted, fontFamily = MsFonts.Body)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (browserError != null) {
+                                TextButton(onClick = onDismissBrowserError) {
+                                    Text("Dismiss", color = MsColors.TextMuted, fontFamily = MsFonts.Body)
+                                }
+                            } else {
+                                if (state.hasPendingCheckout) {
+                                    TextButton(onClick = onRetryVerification) {
+                                        Text("Retry verification", color = MsColors.Primary, fontFamily = MsFonts.Body)
+                                    }
+                                }
+                                TextButton(onClick = onDismissError) {
+                                    Text("Dismiss", color = MsColors.TextMuted, fontFamily = MsFonts.Body)
+                                }
                             }
                         }
                     }

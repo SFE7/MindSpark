@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">mindspark</string>
+    <string name="brand_name">MindSpark</string>
+    <string name="login_subtitle">Collaborative whiteboarding &amp; brainstorming</string>
+    <string name="sign_in_button">Sign in with MindSpark</string>
+    <string name="nav_rooms">Rooms</string>
+    <string name="nav_sessions">Sessions</string>
+    <string name="nav_plans">Plans</string>
+    <string name="home_create_room">Create Room</string>
+    <string name="home_join_room">Join Room</string>
+    <string name="home_empty_rooms">No rooms yet — create your first room above to spark an idea.</string>
+    <string name="sessions_title">Saved Sessions</string>
+    <string name="sessions_empty">No saved sessions yet — save a snapshot from any room.</string>
+    <string name="billing_title">Plans &amp; Billing</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty">You\'re all caught up!</string>
+    <string name="action_retry">Retry</string>
 </resources>

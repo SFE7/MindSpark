@@ -18,10 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mindspark.compose.features.billing.logic.PlanAction
 import com.mindspark.compose.features.billing.model.Plan
 import com.mindspark.compose.ui.components.GlassPanel
+import com.mindspark.compose.ui.theme.MindSparkTheme
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 
@@ -120,5 +122,25 @@ fun PlanCard(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PlanCardPreview() {
+    MindSparkTheme {
+        PlanCard(
+            plan = Plan(
+                code = "PREMIUM",
+                name = "Premium",
+                priceCents = 1500,
+                maxRooms = 20,
+                maxParticipants = 25,
+                description = "Unlimited creativity for growing teams"
+            ),
+            action = PlanAction.Subscribe,
+            submitting = false,
+            onActionClick = {}
+        )
     }
 }

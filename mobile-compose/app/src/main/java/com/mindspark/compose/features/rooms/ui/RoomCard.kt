@@ -24,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mindspark.compose.core.network.UserDto
 import com.mindspark.compose.features.rooms.logic.roomIconIndex
 import com.mindspark.compose.features.rooms.model.Room
 import com.mindspark.compose.ui.components.AvatarBadges
@@ -33,6 +35,7 @@ import com.mindspark.compose.ui.components.CodePill
 import com.mindspark.compose.ui.components.GlassPanel
 import com.mindspark.compose.ui.components.StatusBadge
 import com.mindspark.compose.ui.components.StatusBadgeKind
+import com.mindspark.compose.ui.theme.MindSparkTheme
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 
@@ -123,5 +126,27 @@ fun RoomCard(
                 AvatarBadges(room = room)
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RoomCardPreview() {
+    MindSparkTheme {
+        RoomCard(
+            room = Room(
+                id = "room-1",
+                name = "Q4 Product Brainstorm",
+                invitationCode = "SPARK1",
+                owner = UserDto(id = 1L, username = "ilyes", email = "ilyes@mindspark.app"),
+                memberCount = 4,
+                member = true
+            ),
+            index = 0,
+            currentUserId = 1L,
+            onOpen = {},
+            onCopyCode = {},
+            onDelete = {}
+        )
     }
 }

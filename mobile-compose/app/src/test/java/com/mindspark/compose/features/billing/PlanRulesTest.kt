@@ -1,5 +1,6 @@
 package com.mindspark.compose.features.billing
 
+import com.mindspark.compose.features.billing.logic.PlanAction
 import com.mindspark.compose.features.billing.logic.PlanRules
 import com.mindspark.compose.features.billing.model.Plan
 import com.mindspark.compose.features.billing.model.SubscriptionMeResponse
@@ -49,6 +50,9 @@ class PlanRulesTest {
         assertFalse(PlanRules.canTakeAction(sub, teamPlan))
         assertEquals("Current Plan", PlanRules.buttonText(sub, teamPlan))
         assertEquals("Unavailable", PlanRules.buttonText(sub, proPlan))
+        assertEquals(PlanAction.Included, PlanRules.buttonFor("FREE", sub))
+        assertEquals(PlanAction.Included, PlanRules.buttonFor("PREMIUM", sub))
+        assertEquals(PlanAction.Current, PlanRules.buttonFor("TEAM", sub))
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 fun buildOkHttp(auth: AuthService): OkHttpClient {
     return OkHttpClient.Builder()
+        .readTimeout(15, TimeUnit.SECONDS)
         .addInterceptor(AuthInterceptor(auth))
         .authenticator(TokenAuthenticator(auth))
         .build()

@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Text
@@ -53,6 +53,7 @@ fun CanvasViewport(
     onIdeaTap: ((Offset) -> Unit)? = null,
     onCursorMove: ((Offset) -> Unit)? = null,
     onCursorLeave: (() -> Unit)? = null,
+    onEmptyTap: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val currentViewport by rememberUpdatedState(viewport)
@@ -67,13 +68,14 @@ fun CanvasViewport(
     val currentOnIdeaTap by rememberUpdatedState(onIdeaTap)
     val currentOnCursorMove by rememberUpdatedState(onCursorMove)
     val currentOnCursorLeave by rememberUpdatedState(onCursorLeave)
+    val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
 
     val density = LocalDensity.current.density
     var screenWidth by remember { mutableFloatStateOf(0f) }
     var screenHeight by remember { mutableFloatStateOf(0f) }
 
     // Modifier 1: Pan/Zoom or Drag gestures depending on tool
-    val gestureModifier1 = Modifier.pointerInput(tool) {
+    val gestureModifier1 = Modifier.pointerInput(tool, currentCanEdit) {
         when (tool) {
             CanvasTool.Hand -> {
                 detectTransformGestures { centroid, pan, zoom, _ ->
@@ -85,85 +87,90 @@ fun CanvasViewport(
                 }
             }
             CanvasTool.Pen, CanvasTool.Highlighter, CanvasTool.Shapes -> {
-                if (currentCanEdit) {
-                    detectDragGestures(
-                        onDragStart = { screenOffset ->
-                            val world = screenToWorld(screenOffset, currentViewport, density)
-                            currentOnBeginDraw?.invoke(world)
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            val world = screenToWorld(change.position, currentViewport, density)
-                            currentOnUpdateDraw?.invoke(world)
-                        },
-                        onDragEnd = {
-                            currentOnEndDraw?.invoke()
-                        },
-                        onDragCancel = {
-                            currentOnEndDraw?.invoke()
-                        }
-                    )
-                }
+                detectDragGestures(
+                    onDragStart = { screenOffset ->
+                        if (!currentCanEdit) return@detectDragGestures
+                        val world = screenToWorld(screenOffset, currentViewport, density)
+                        currentOnBeginDraw?.invoke(world)
+                    },
+                    onDrag = { change, _ ->
+                        if (!currentCanEdit) return@detectDragGestures
+                        change.consume()
+                        val world = screenToWorld(change.position, currentViewport, density)
+                        currentOnUpdateDraw?.invoke(world)
+                    },
+                    onDragEnd = {
+                        if (!currentCanEdit) return@detectDragGestures
+                        currentOnEndDraw?.invoke()
+                    },
+                    onDragCancel = {
+                        if (!currentCanEdit) return@detectDragGestures
+                        currentOnEndDraw?.invoke()
+                    }
+                )
             }
             CanvasTool.Select -> {
-                if (currentCanEdit) {
-                    detectDragGestures(
-                        onDragStart = { screenOffset ->
-                            val world = screenToWorld(screenOffset, currentViewport, density)
-                            currentOnSelectTap?.invoke(world)
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            val worldDelta = screenDeltaToWorld(dragAmount, currentViewport, density)
-                            currentOnSelectDrag?.invoke(worldDelta)
-                        },
-                        onDragEnd = {
-                            currentOnSelectDrop?.invoke()
-                        },
-                        onDragCancel = {
-                            currentOnSelectDrop?.invoke()
-                        }
-                    )
-                }
+                detectDragGestures(
+                    onDragStart = { screenOffset ->
+                        if (!currentCanEdit) return@detectDragGestures
+                        val world = screenToWorld(screenOffset, currentViewport, density)
+                        currentOnSelectTap?.invoke(world)
+                    },
+                    onDrag = { change, dragAmount ->
+                        if (!currentCanEdit) return@detectDragGestures
+                        change.consume()
+                        val worldDelta = screenDeltaToWorld(dragAmount, currentViewport, density)
+                        currentOnSelectDrag?.invoke(worldDelta)
+                    },
+                    onDragEnd = {
+                        if (!currentCanEdit) return@detectDragGestures
+                        currentOnSelectDrop?.invoke()
+                    },
+                    onDragCancel = {
+                        if (!currentCanEdit) return@detectDragGestures
+                        currentOnSelectDrop?.invoke()
+                    }
+                )
             }
             else -> Unit
         }
     }
 
-    // Modifier 2: Chained tap gestures for tools needing tap handling (Pen 1-point tap, Eraser, Idea, Select tap)
-    val gestureModifier2 = Modifier.pointerInput(tool) {
+    // Modifier 2: Chained tap gestures for tools needing tap handling (Hand empty tap, Pen 1-point tap, Eraser, Idea, Select tap)
+    val gestureModifier2 = Modifier.pointerInput(tool, currentCanEdit) {
         when (tool) {
+            CanvasTool.Hand -> {
+                detectTapGestures {
+                    currentOnEmptyTap?.invoke()
+                }
+            }
             CanvasTool.Pen, CanvasTool.Highlighter -> {
-                if (currentCanEdit) {
-                    detectTapGestures { screenOffset ->
-                        val world = screenToWorld(screenOffset, currentViewport, density)
-                        currentOnBeginDraw?.invoke(world)
-                        currentOnEndDraw?.invoke()
-                    }
+                detectTapGestures { screenOffset ->
+                    if (!currentCanEdit) return@detectTapGestures
+                    val world = screenToWorld(screenOffset, currentViewport, density)
+                    currentOnBeginDraw?.invoke(world)
+                    currentOnEndDraw?.invoke()
                 }
             }
             CanvasTool.Eraser -> {
-                if (currentCanEdit) {
-                    detectTapGestures { screenOffset ->
-                        val world = screenToWorld(screenOffset, currentViewport, density)
-                        currentOnEraserTap?.invoke(world)
-                    }
+                detectTapGestures { screenOffset ->
+                    if (!currentCanEdit) return@detectTapGestures
+                    val world = screenToWorld(screenOffset, currentViewport, density)
+                    currentOnEraserTap?.invoke(world)
                 }
             }
             CanvasTool.Idea -> {
-                if (currentCanEdit) {
-                    detectTapGestures { screenOffset ->
-                        val world = screenToWorld(screenOffset, currentViewport, density)
-                        currentOnIdeaTap?.invoke(world)
-                    }
+                detectTapGestures { screenOffset ->
+                    if (!currentCanEdit) return@detectTapGestures
+                    val world = screenToWorld(screenOffset, currentViewport, density)
+                    currentOnIdeaTap?.invoke(world)
                 }
             }
             CanvasTool.Select -> {
-                if (currentCanEdit) {
-                    detectTapGestures { screenOffset ->
-                        val world = screenToWorld(screenOffset, currentViewport, density)
-                        currentOnSelectTap?.invoke(world)
-                    }
+                detectTapGestures { screenOffset ->
+                    if (!currentCanEdit) return@detectTapGestures
+                    val world = screenToWorld(screenOffset, currentViewport, density)
+                    currentOnSelectTap?.invoke(world)
                 }
             }
             else -> Unit
@@ -201,17 +208,7 @@ fun CanvasViewport(
         Box(
             modifier = Modifier
                 .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                .layout { measurable, _ ->
-                    val placeable = measurable.measure(
-                        androidx.compose.ui.unit.Constraints.fixed(
-                            width = (1000f * density).toInt(),
-                            height = (500f * density).toInt()
-                        )
-                    )
-                    layout(placeable.width, placeable.height) {
-                        placeable.placeRelative(0, 0)
-                    }
-                }
+                .requiredSize(1000.dp, 500.dp)
                 .testTag("world_box")
                 .graphicsLayer(
                     scaleX = currentViewport.scale,

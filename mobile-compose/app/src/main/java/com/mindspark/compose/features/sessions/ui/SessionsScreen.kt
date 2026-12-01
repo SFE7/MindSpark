@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.mindspark.compose.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,13 +52,17 @@ fun SessionsScreen(
     val actionError by viewModel.actionError.collectAsState()
     var deleteTarget by remember { mutableStateOf<SessionSnapshotSummary?>(null) }
 
+    LaunchedEffect(Unit) {
+        viewModel.onScreenEntered()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
-            text = "Saved Sessions",
+            text = stringResource(R.string.sessions_title),
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = MsFonts.Display,
             fontWeight = FontWeight.Bold,
@@ -93,7 +100,7 @@ fun SessionsScreen(
                 Text(state.message, color = MsColors.Error)
                 Spacer(modifier = Modifier.height(12.dp))
                 MsButton(onClick = { viewModel.refresh() }, kind = MsButtonKind.Primary) {
-                    Text("Retry")
+                    Text(stringResource(R.string.action_retry))
                 }
             }
             is SessionsUiState.Success -> {
@@ -104,7 +111,7 @@ fun SessionsScreen(
                     ) {
                         Text(
                             text = if (query.isBlank()) {
-                                "No saved sessions yet — save a snapshot from any room."
+                                stringResource(R.string.sessions_empty)
                             } else {
                                 "No sessions match \"$query\"."
                             },

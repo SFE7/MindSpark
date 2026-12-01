@@ -9,10 +9,13 @@ import com.mindspark.compose.MindSparkApplication
 import com.mindspark.compose.core.network.UserApi
 import com.mindspark.compose.core.network.UserDto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -20,12 +23,13 @@ sealed interface AuthUiState {
     data object SignedOut : AuthUiState
     data object Loading : AuthUiState
     data class SignedIn(val user: UserDto) : AuthUiState
-    data class Error(val message: String) : AuthUiState
+    data class Error(val message: String, val showRetry: Boolean = false) : AuthUiState
 }
 
 class AuthViewModel(
     private val authService: AuthService,
-    private val userApi: UserApi
+    private val userApi: UserApi,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Loading)
@@ -42,25 +46,31 @@ class AuthViewModel(
         restoreSession()
     }
 
+    fun retryRestore() = restoreSession()
+
     private fun restoreSession() {
-        val token = authService.validAccessToken()
-        if (token == null) {
-            _uiState.value = AuthUiState.SignedOut
-            return
-        }
         _uiState.value = AuthUiState.Loading
         viewModelScope.launch {
+            val token = withContext(ioDispatcher) { authService.validAccessToken() }
+            if (token == null) {
+                _uiState.value = AuthUiState.SignedOut
+                return@launch
+            }
             try {
                 val user = userApi.sync()
                 _uiState.value = AuthUiState.SignedIn(user)
             } catch (e: HttpException) {
-                _uiState.value = AuthUiState.SignedOut
-            } catch (e: IOException) {
-                _uiState.value = AuthUiState.SignedOut
+                if (e.code() == 401) {
+                    _uiState.value = AuthUiState.SignedOut
+                } else {
+                    _uiState.value = AuthUiState.Error("Server error (${e.code()})", showRetry = true)
+                }
+            } catch (_: IOException) {
+                _uiState.value = AuthUiState.Error("Network connection error", showRetry = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = AuthUiState.SignedOut
+                _uiState.value = AuthUiState.Error(e.message ?: "User sync failed", showRetry = true)
             }
         }
     }
@@ -93,8 +103,10 @@ class AuthViewModel(
     }
 
     fun signOut() {
-        authService.logout()
         _uiState.value = AuthUiState.SignedOut
+        viewModelScope.launch {
+            withContext(ioDispatcher) { authService.logout() }
+        }
     }
 
     companion object {

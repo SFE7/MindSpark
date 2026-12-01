@@ -175,4 +175,31 @@ class RoomMediaHolderTest {
         advanceUntilIdle()
         assertEquals(0, repo.deleteAttachmentCalls)
     }
+
+    @Test
+    fun `slow sub-pixel drag deltas accumulate and discardActiveGestures rolls back`() = runTest {
+        var canEdit = true
+        val initial = CanvasImage("img-1", "r1", "m1", "image/png", 10.0, 20.0, 240.0, 180.0, uploadedById = 1L)
+        val repo = FakeMediaRepo(bundleResult = RoomMediaBundle(canvasImages = listOf(initial)))
+        val preparer = FakePreparer(PrepareResult.Rejected("x"))
+        val holder = RoomMediaHolder("r1", TestScope(StandardTestDispatcher(testScheduler)), repo, preparer, { canEdit }, { 1L }, { true }, { true })
+
+        holder.load()
+        advanceUntilIdle()
+
+        // 3 slow 0.4f deltas -> 11.2, 21.2 (not truncated to 10, 20)
+        repeat(3) {
+            holder.onImageDragDelta("img-1", 0.4f, 0.4f)
+        }
+        val moved = holder.bundle.value.canvasImages.first()
+        assertEquals(11.2, moved.x, 0.001)
+        assertEquals(21.2, moved.y, 0.001)
+
+        // Room closes mid-gesture -> discardActiveGestures restores snapshot
+        canEdit = false
+        holder.discardActiveGestures()
+        val rolledBack = holder.bundle.value.canvasImages.first()
+        assertEquals(10.0, rolledBack.x, 0.001)
+        assertEquals(20.0, rolledBack.y, 0.001)
+    }
 }

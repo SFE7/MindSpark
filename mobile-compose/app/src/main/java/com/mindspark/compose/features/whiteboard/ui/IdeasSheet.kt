@@ -120,7 +120,7 @@ fun IdeasSheet(
                             label = { Text("All") }
                         )
                     }
-                    items(categories) { cat ->
+                    items(categories.distinctBy { it.id }, key = { it.id }) { cat ->
                         FilterChip(
                             selected = selectedCategoryId == cat.id,
                             onClick = { onCategorySelect(cat.id) },
@@ -249,7 +249,7 @@ fun IdeasSheet(
             Spacer(modifier = Modifier.height(12.dp))
             MsTextField(
                 value = newCategoryTitle,
-                onValueChange = { newCategoryTitle = it },
+                onValueChange = { newCategoryTitle = it.take(40) },
                 placeholder = "Title",
                 modifier = Modifier.fillMaxWidth()
             )

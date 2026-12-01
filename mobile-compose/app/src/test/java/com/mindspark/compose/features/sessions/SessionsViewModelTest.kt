@@ -151,4 +151,33 @@ class SessionsViewModelTest {
         vm.exportHandled()
         assertNull(vm.exportedFile.value)
     }
+
+    @Test
+    fun `onScreenEntered skips first call after init and refreshes on return without Loading flicker`() = runTest {
+        var listCalls = 0
+        val api = object : SessionApi {
+            override suspend fun list(roomId: String?, q: String?): List<SessionSnapshotSummary> {
+                listCalls++
+                return listOf(summary("s$listCalls"))
+            }
+            override suspend fun get(id: String): SessionSnapshotDetail = error("unused")
+            override suspend fun save(request: CreateSnapshotRequest): SessionSnapshotDetail = error("unused")
+            override suspend fun delete(id: String): Response<Unit> = Response.success(Unit)
+            override suspend fun exportSnapshot(id: String, format: String): Response<ResponseBody> = error("unused")
+            override suspend fun exportLiveRoom(roomId: String, format: String): Response<ResponseBody> = error("unused")
+        }
+        val vm = SessionsViewModel(SessionRepository(api))
+        advanceUntilIdle()
+        assertEquals(1, listCalls)
+
+        vm.onScreenEntered()
+        advanceUntilIdle()
+        assertEquals(1, listCalls)
+
+        vm.onScreenEntered()
+        // Should stay Success (not flicker to Loading) while refreshing
+        assertEquals(true, vm.uiState.value is SessionsUiState.Success)
+        advanceUntilIdle()
+        assertEquals(2, listCalls)
+    }
 }

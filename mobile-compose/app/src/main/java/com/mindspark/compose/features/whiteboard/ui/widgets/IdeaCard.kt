@@ -37,16 +37,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mindspark.compose.features.whiteboard.logic.CARD_HEIGHT
 import com.mindspark.compose.features.whiteboard.logic.CARD_WIDTH
+import com.mindspark.compose.features.whiteboard.logic.DEFAULT_IDEA_COLOR
 import com.mindspark.compose.features.whiteboard.logic.Lock
 import com.mindspark.compose.features.whiteboard.logic.defaultIdeaCentre
 import com.mindspark.compose.features.whiteboard.logic.ideaCardBorder
 import com.mindspark.compose.features.whiteboard.logic.ideaCardFill
 import com.mindspark.compose.features.whiteboard.logic.ideaTopLeft
 import com.mindspark.compose.features.whiteboard.model.Idea
+import com.mindspark.compose.ui.theme.MindSparkTheme
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 import java.util.Locale
@@ -84,35 +87,43 @@ fun IdeaCard(
 
     val topLeft = ideaTopLeft(center.x, center.y)
 
-    val dragModifier = Modifier.pointerInput(Unit) {
-        detectDragGestures(
-            onDrag = { change, dragAmount ->
-                if (currentGesturesEnabled && currentOnDrag != null) {
-                    change.consume()
-                    currentOnDrag?.invoke(currentIdea.id, dragAmount)
+    val dragModifier = if (gesturesEnabled && onDrag != null) {
+        Modifier.pointerInput(idea.id, gesturesEnabled) {
+            detectDragGestures(
+                onDrag = { change, dragAmount ->
+                    if (currentGesturesEnabled && currentOnDrag != null) {
+                        change.consume()
+                        currentOnDrag?.invoke(currentIdea.id, dragAmount)
+                    }
+                },
+                onDragEnd = {
+                    if (currentGesturesEnabled) {
+                        currentOnDrop?.invoke(currentIdea.id)
+                    }
+                },
+                onDragCancel = {
+                    if (currentGesturesEnabled) {
+                        currentOnDrop?.invoke(currentIdea.id)
+                    }
                 }
-            },
-            onDragEnd = {
-                if (currentGesturesEnabled) {
-                    currentOnDrop?.invoke(currentIdea.id)
-                }
-            },
-            onDragCancel = {
-                if (currentGesturesEnabled) {
-                    currentOnDrop?.invoke(currentIdea.id)
-                }
-            }
-        )
+            )
+        }
+    } else {
+        Modifier
     }
 
-    val tapModifier = Modifier.pointerInput(Unit) {
-        detectTapGestures(
-            onTap = {
-                if (currentTapEnabled) {
-                    currentOnClick?.invoke()
+    val tapModifier = if (tapEnabled && onClick != null) {
+        Modifier.pointerInput(idea.id, tapEnabled) {
+            detectTapGestures(
+                onTap = {
+                    if (currentTapEnabled) {
+                        currentOnClick?.invoke()
+                    }
                 }
-            }
-        )
+            )
+        }
+    } else {
+        Modifier
     }
 
     Card(
@@ -229,7 +240,7 @@ fun IdeaCard(
                             voteShape
                         )
                         .then(
-                            if (onVote != null) Modifier.clickable {
+                            if (tapEnabled && onVote != null) Modifier.clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onVote()
                             } else Modifier
@@ -272,11 +283,31 @@ fun IdeaCard(
                     modifier = Modifier
                         .size(16.dp)
                         .then(
-                            if (currentOnCommentClick != null) Modifier.clickable { currentOnCommentClick?.invoke() }
+                            if (tapEnabled && currentOnCommentClick != null) Modifier.clickable { currentOnCommentClick?.invoke() }
                             else Modifier
                         )
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun IdeaCardPreview() {
+    MindSparkTheme {
+        IdeaCard(
+            idea = Idea(
+                id = "idea-1",
+                title = "Mobile Offline Mode",
+                description = "Queue mutations when offline and sync on reconnect.",
+                x = 120.0,
+                y = 80.0,
+                color = DEFAULT_IDEA_COLOR,
+                voteCount = 5L,
+                voted = true
+            ),
+            gesturesEnabled = true
+        )
     }
 }

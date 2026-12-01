@@ -30,8 +30,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
@@ -96,7 +98,8 @@ class BillingViewModelTest {
             repository = BillingRepository(api, EnvConfig("192.168.1.20")),
             pendingStore = InMemoryPendingStore { 1000L },
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         val state = vm.uiState.value as BillingUiState.Ready
@@ -111,7 +114,8 @@ class BillingViewModelTest {
             repository = BillingRepository(baseApi(), EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.openCheckout(Plan("TEAM", "Team", 4900))
@@ -133,7 +137,8 @@ class BillingViewModelTest {
             repository = BillingRepository(api, EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.verifyPending()
@@ -155,7 +160,8 @@ class BillingViewModelTest {
             repository = BillingRepository(api, EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.verifyPending()
@@ -174,7 +180,8 @@ class BillingViewModelTest {
             repository = BillingRepository(api, EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.verifyPending()
@@ -197,7 +204,8 @@ class BillingViewModelTest {
             repository = BillingRepository(api, EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.verifyPending()
@@ -220,7 +228,8 @@ class BillingViewModelTest {
             repository = BillingRepository(baseApi(), EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { now }
+            clock = { now },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.dismissPending()
@@ -234,11 +243,69 @@ class BillingViewModelTest {
             repository = BillingRepository(baseApi(), EnvConfig("192.168.1.20")),
             pendingStore = store,
             refreshToken = { true },
-            clock = { 1000L }
+            clock = { 1000L },
+            ioDispatcher = dispatcher
         )
         advanceUntilIdle()
         vm.reset()
         assertNull(store.read())
         assertEquals(BillingUiState.Loading, vm.uiState.value)
+    }
+
+    @Test
+    fun `verifyPending before loadAll finishes buffers notice and keeps hasPendingCheckout`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val store = InMemoryPendingStore { 1000L }.apply { save("chk-1", 1000L) }
+        val body = """{"error":"PAYMENT_NOT_COMPLETED","message":"Not paid","polarStatus":"open"}"""
+            .toResponseBody("application/json".toMediaType())
+        val api = baseApi(
+            plansBlock = {
+                gate.await()
+                listOf(Plan("FREE", "Free", 0), Plan("TEAM", "Team", 4900))
+            },
+            confirmBlock = { Response.error(409, body) }
+        )
+        val vm = BillingViewModel(
+            repository = BillingRepository(api, EnvConfig("192.168.1.20")),
+            pendingStore = store,
+            refreshToken = { true },
+            clock = { 1000L },
+            ioDispatcher = dispatcher
+        )
+        // verifyPending while loadAll is still suspended in Loading
+        vm.verifyPending()
+        kotlinx.coroutines.test.runCurrent()
+        assertEquals(BillingUiState.Loading, vm.uiState.value)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value as BillingUiState.Ready
+        assertTrue(state.hasPendingCheckout)
+        assertFalse(state.verifying)
+        assertEquals("Payment not completed yet. Finish checkout in the browser, then come back.", state.notice)
+    }
+
+    @Test
+    fun `dismissError clears error on Ready`() = runTest {
+        val store = InMemoryPendingStore { 1000L }.apply { save("chk-1", 1000L) }
+        val api = baseApi(confirmBlock = { throw IOException("offline") })
+        val vm = BillingViewModel(
+            repository = BillingRepository(api, EnvConfig("192.168.1.20")),
+            pendingStore = store,
+            refreshToken = { true },
+            clock = { 1000L },
+            ioDispatcher = dispatcher
+        )
+        advanceUntilIdle()
+        vm.verifyPending()
+        advanceUntilIdle()
+        val errState = vm.uiState.value as BillingUiState.Ready
+        assertNotNull(errState.error)
+        assertTrue(errState.hasPendingCheckout)
+
+        vm.dismissError()
+        val cleared = vm.uiState.value as BillingUiState.Ready
+        assertNull(cleared.error)
     }
 }

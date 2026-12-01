@@ -98,9 +98,11 @@ class AiViewModel(
     fun open(selectedIdea: String? = null) {
         val validIds = ideasProvider().map { it.id }.toSet()
         _state.update { curr ->
-            curr.copy(
+            val ideaChanged = selectedIdea != null && selectedIdea != curr.selectedIdeaId
+            val base = if (ideaChanged) clearIdeaResults(curr) else curr
+            base.copy(
                 selectedIdeaId = selectedIdea ?: curr.selectedIdeaId,
-                mode = if (selectedIdea != null) AiMode.Idea else curr.mode,
+                mode = if (selectedIdea != null) AiMode.Idea else AiMode.Room,
                 compareSelected = curr.compareSelected.filter { it in validIds },
                 error = null,
             )
@@ -147,8 +149,19 @@ class AiViewModel(
     }
 
     fun selectIdea(id: String?) {
-        _state.update { it.copy(selectedIdeaId = id, error = null) }
+        _state.update { curr ->
+            val base = if (id != curr.selectedIdeaId) clearIdeaResults(curr) else curr
+            base.copy(selectedIdeaId = id, error = null)
+        }
     }
+
+    private fun clearIdeaResults(s: AiUiState): AiUiState = s.copy(
+        improveResult = null,
+        actionPlanResult = null,
+        risksResult = null,
+        improveApplied = false,
+        improveAddedAsNew = false,
+    )
 
     fun clearError() {
         _state.update { it.copy(error = null) }

@@ -48,7 +48,7 @@ object PlanRules {
         return when (sub.planCode) {
             "FREE" -> if (planCode != "FREE") PlanAction.Subscribe else PlanAction.Included
             "PREMIUM" -> if (planCode == "TEAM") PlanAction.Upgrade else PlanAction.Included
-            else -> PlanAction.Subscribe
+            else -> PlanAction.Included
         }
     }
 

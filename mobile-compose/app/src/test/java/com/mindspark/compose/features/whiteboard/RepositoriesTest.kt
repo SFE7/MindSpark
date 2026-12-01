@@ -232,4 +232,31 @@ class RepositoriesTest {
         assertEquals("DELETE", deleteReq.method)
         assertEquals("/api/rooms/r1/drawings/d1", deleteReq.path)
     }
+
+    @Test
+    fun deleteEndpointsThrowHttpExceptionOn403Or409() = runTest {
+        server.enqueue(MockResponse().setResponseCode(403).setBody("{}"))
+        val ideaErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { ideaRepo.delete("i1") }
+        }
+        assertEquals(403, ideaErr.code())
+
+        server.enqueue(MockResponse().setResponseCode(409).setBody("{}"))
+        val catErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { categoryRepo.delete(10L) }
+        }
+        assertEquals(409, catErr.code())
+
+        server.enqueue(MockResponse().setResponseCode(403).setBody("{}"))
+        val commentErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { commentRepo.delete("c1") }
+        }
+        assertEquals(403, commentErr.code())
+
+        server.enqueue(MockResponse().setResponseCode(409).setBody("{}"))
+        val drawErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { drawingRepo.delete("r1", "d1") }
+        }
+        assertEquals(409, drawErr.code())
+    }
 }

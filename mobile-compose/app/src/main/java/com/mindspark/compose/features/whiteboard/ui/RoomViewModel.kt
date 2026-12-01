@@ -1,7 +1,10 @@
 package com.mindspark.compose.features.whiteboard.ui
 
+import com.mindspark.compose.features.whiteboard.logic.CARD_HEIGHT
+import com.mindspark.compose.features.whiteboard.logic.CARD_WIDTH
 import com.mindspark.compose.features.whiteboard.logic.DEFAULT_DRAW_COLOR
 import com.mindspark.compose.features.whiteboard.logic.DEFAULT_IDEA_COLOR
+import com.mindspark.compose.features.whiteboard.logic.defaultIdeaCentre
 
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
@@ -26,6 +29,8 @@ import com.mindspark.compose.features.whiteboard.data.DrawingRepository
 import com.mindspark.compose.features.whiteboard.data.DrawingRequest
 import com.mindspark.compose.features.whiteboard.data.IdeaPayload
 import com.mindspark.compose.features.whiteboard.data.IdeaRepository
+import com.mindspark.compose.features.whiteboard.data.WhiteboardPrefsStore
+import kotlinx.coroutines.flow.first
 import com.mindspark.compose.features.whiteboard.logic.CanvasTool
 import com.mindspark.compose.features.whiteboard.logic.DrawingCommand
 import com.mindspark.compose.features.whiteboard.logic.PositionGuard
@@ -56,6 +61,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +95,7 @@ class RoomViewModel(
     imageCache: com.mindspark.compose.features.media.data.ImageCache? = null,
     private val sessionRepository: SessionRepository? = null,
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
+    private val whiteboardPrefsStore: WhiteboardPrefsStore? = null,
 ) : ViewModel() {
 
     fun setSelfUserId(userId: Long) {
@@ -157,6 +168,7 @@ class RoomViewModel(
 
     // Active stroke id for real-time stroke points
     private var activeStrokeId: String? = null
+    private var activeIdeaDragSnapshot: Pair<String, Pair<Double?, Double?>>? = null
 
     // Client presence id created once per room visit
     val clientId = UUID.randomUUID().toString()
@@ -243,6 +255,9 @@ class RoomViewModel(
 
     fun setColor(color: String) {
         _currentColor.value = color
+        whiteboardPrefsStore?.let { store ->
+            viewModelScope.launch { store.setDrawColor(color) }
+        }
     }
 
     fun setShape(shape: String) {
@@ -253,6 +268,16 @@ class RoomViewModel(
         viewModelScope.launch {
             _uiState.value = RoomUiState.Loading
             try {
+                try {
+                    whiteboardPrefsStore?.prefs?.first()?.let { prefs ->
+                        sortBy = prefs.sortBy
+                        _currentColor.value = prefs.drawColor
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Use default sort/color if prefs fail to load.
+                }
                 coroutineScope {
                     val roomDeferred = async { roomRepository.getRoom(roomId) }
                     val ideasDeferred = async { ideaRepository.list(roomId, selectedCategoryId, searchQuery, sortBy) }
@@ -418,6 +443,7 @@ class RoomViewModel(
     }
 
     fun selectAt(world: Offset, tolerance: Float = 6f) {
+        if (!_permissions.value.canEdit) return
         val ready = _uiState.value as? RoomUiState.Ready ?: return
         val hit = topHit(ready.canvas.elements, world, tolerance)
         _selectedElement.value = hit
@@ -471,6 +497,10 @@ class RoomViewModel(
         if (!_permissions.value.canEdit) return
         val selected = _selectedElement.value ?: return
         val id = selected.id
+        val lock = _realtime.value.locks["drawing:$id"]
+        if (lock != null && selfUserId > 0L && lock.userId != selfUserId) {
+            return
+        }
         val (ox, oy) = when (selected) {
             is StrokeElement -> Pair(selected.offsetX, selected.offsetY)
             is ShapeElement -> Pair(selected.offsetX, selected.offsetY)
@@ -520,12 +550,17 @@ class RoomViewModel(
         }
 
         // Check if hit an idea
-        val ideaHit = ready.canvas.ideas.find { idea ->
-            val ix = (idea.x ?: 0.0).toFloat()
-            val iy = (idea.y ?: 0.0).toFloat()
-            // card is 210 x 110 centered
-            world.x >= ix - 105f && world.x <= ix + 105f && world.y >= iy - 55f && world.y <= iy + 55f
-        }
+        val halfW = CARD_WIDTH / 2f
+        val halfH = CARD_HEIGHT / 2f
+        val ideaHit = ready.canvas.ideas.withIndex().firstOrNull { (index, idea) ->
+            val center = if (idea.x != null && idea.y != null) {
+                Offset(idea.x.toFloat(), idea.y.toFloat())
+            } else {
+                defaultIdeaCentre(index)
+            }
+            world.x >= center.x - halfW && world.x <= center.x + halfW &&
+                world.y >= center.y - halfH && world.y <= center.y + halfH
+        }?.value
 
         if (ideaHit != null) {
             if (isOwner || (currentUserId != null && ideaHit.author?.id == currentUserId)) {
@@ -643,18 +678,27 @@ class RoomViewModel(
 
         _uiState.update { current ->
             if (current is RoomUiState.Ready) {
-                val targetIdea = current.canvas.ideas.find { it.id == id }
-                if (targetIdea != null) {
-                    val curX = (targetIdea.x ?: 0.0).toFloat()
-                    val curY = (targetIdea.y ?: 0.0).toFloat()
-                    val (clampedX, clampedY) = clampIdeaPosition(curX + deltaX, curY + deltaY)
+                val index = current.canvas.ideas.indexOfFirst { it.id == id }
+                if (index >= 0) {
+                    val targetIdea = current.canvas.ideas[index]
+                    if (activeIdeaDragSnapshot?.first != id) {
+                        activeIdeaDragSnapshot = id to (targetIdea.x to targetIdea.y)
+                    }
+                    val (curX, curY) = if (targetIdea.x != null && targetIdea.y != null) {
+                        targetIdea.x to targetIdea.y
+                    } else {
+                        val fallback = defaultIdeaCentre(index)
+                        fallback.x.toDouble() to fallback.y.toDouble()
+                    }
+                    val nextX = (curX + deltaX.toDouble()).coerceIn(30.0, 970.0)
+                    val nextY = (curY + deltaY.toDouble()).coerceIn(20.0, 480.0)
                     val updatedIdeas = current.canvas.ideas.map { idea ->
                         if (idea.id == id) {
-                            idea.copy(x = clampedX.toDouble(), y = clampedY.toDouble())
+                            idea.copy(x = nextX, y = nextY)
                         } else idea
                     }
                     if (cardMoveThrottler.shouldEmit()) {
-                        sendCardMove(id, clampedX.toFloat(), clampedY.toFloat())
+                        sendCardMove(id, nextX.toFloat(), nextY.toFloat())
                     }
                     current.copy(canvas = current.canvas.copy(ideas = updatedIdeas))
                 } else current
@@ -663,7 +707,14 @@ class RoomViewModel(
     }
 
     fun onIdeaDrop(id: String) {
+        if (activeIdeaDragSnapshot?.first == id) {
+            activeIdeaDragSnapshot = null
+        }
         if (!_permissions.value.canEdit) return
+        val lock = _realtime.value.locks["card:$id"]
+        if (lock != null && selfUserId > 0L && lock.userId != selfUserId) {
+            return
+        }
         val ready = _uiState.value as? RoomUiState.Ready ?: return
         val currentIdea = ready.canvas.ideas.find { it.id == id } ?: return
         val x = currentIdea.x ?: return
@@ -855,6 +906,7 @@ class RoomViewModel(
 
     fun deleteIdea(id: String) {
         if (!_permissions.value.canEdit) return
+        tombstones.mark(id, System.currentTimeMillis())
         viewModelScope.launch {
             try {
                 ideaRepository.delete(id)
@@ -890,6 +942,7 @@ class RoomViewModel(
     fun setSort(sort: String) {
         sortBy = sort
         viewModelScope.launch {
+            whiteboardPrefsStore?.setSortBy(sort)
             reloadIdeas()
         }
     }
@@ -917,7 +970,12 @@ class RoomViewModel(
                 val created = categoryRepository.create(roomId, title)
                 _uiState.update { curr ->
                     if (curr is RoomUiState.Ready) {
-                        curr.copy(canvas = curr.canvas.copy(categories = curr.canvas.categories + created))
+                        val list = if (curr.canvas.categories.any { it.id == created.id }) {
+                            curr.canvas.categories.map { if (it.id == created.id) created else it }
+                        } else {
+                            curr.canvas.categories + created
+                        }
+                        curr.copy(canvas = curr.canvas.copy(categories = list))
                     } else curr
                 }
             } catch (e: Exception) {
@@ -967,23 +1025,39 @@ class RoomViewModel(
 
     fun sendCursor(world: Offset) {
         if (cursorThrottler.shouldEmit()) {
-            val json = """{"type":"cursor-move","x":${world.x},"y":${world.y}}"""
+            val json = buildJsonObject {
+                put("type", "cursor-move")
+                put("x", world.x)
+                put("y", world.y)
+            }.toString()
             wsService?.send(json)
         }
     }
 
     fun sendCursorLeave() {
-        val json = """{"type":"cursor-leave"}"""
+        val json = buildJsonObject {
+            put("type", "cursor-leave")
+        }.toString()
         wsService?.send(json)
     }
 
     fun sendCardMove(id: String, x: Float, y: Float) {
-        val json = """{"type":"card-move","id":"$id","x":$x,"y":$y}"""
+        val json = buildJsonObject {
+            put("type", "card-move")
+            put("id", id)
+            put("x", x)
+            put("y", y)
+        }.toString()
         wsService?.send(json)
     }
 
     fun sendDrawingMove(id: String, offsetX: Float, offsetY: Float) {
-        val json = """{"type":"drawing-move","id":"$id","offsetX":$offsetX,"offsetY":$offsetY}"""
+        val json = buildJsonObject {
+            put("type", "drawing-move")
+            put("id", id)
+            put("offsetX", offsetX)
+            put("offsetY", offsetY)
+        }.toString()
         wsService?.send(json)
     }
 
@@ -994,18 +1068,47 @@ class RoomViewModel(
         val color = _currentColor.value
         val width = if (isHighlighter) 30f else 5f
         val opacity = if (isHighlighter) 0.35f else 1f
-        val json = """{"type":"stroke-points","strokeId":"$strokeId","color":"$color","width":$width,"opacity":$opacity,"points":[[$x,$y]]}"""
+        val json = buildJsonObject {
+            put("type", "stroke-points")
+            put("strokeId", strokeId)
+            put("color", color)
+            put("width", width)
+            put("opacity", opacity)
+            put("points", buildJsonArray {
+                addJsonArray {
+                    add(x)
+                    add(y)
+                }
+            })
+        }.toString()
         wsService?.send(json)
     }
 
     fun sendUnlock(objectType: String, id: String) {
-        val json = """{"type":"object-unlock","objectType":"$objectType","id":"$id"}"""
+        val json = buildJsonObject {
+            put("type", "object-unlock")
+            put("objectType", objectType)
+            put("id", id)
+        }.toString()
         wsService?.send(json)
     }
 
     // --- Realtime Incoming & Sync Loops ---
 
     fun onRemoteEvent(event: RoomEvent) {
+        if (event is RoomEvent.SocketClosed) {
+            when (event.code) {
+                4403 -> {
+                    stopLoops()
+                    _exitMessage.value = "You were removed from this room"
+                }
+                4404 -> {
+                    stopLoops()
+                    _exitMessage.value = "This room was deleted"
+                }
+            }
+            return
+        }
         if (event is RoomEvent.AuthSuccess) {
             setSelfUserId(event.userId)
         }
@@ -1082,6 +1185,28 @@ class RoomViewModel(
         expireJob = null
     }
 
+    fun resyncNow() {
+        viewModelScope.launch { resync() }
+    }
+
+    private fun rollbackActiveGestures() {
+        _preview.value = null
+        _selectedElement.value = null
+        activeStrokeId = null
+        activeIdeaDragSnapshot?.let { (ideaId, coords) ->
+            _uiState.update { curr ->
+                if (curr is RoomUiState.Ready) {
+                    val restored = curr.canvas.ideas.map { idea ->
+                        if (idea.id == ideaId) idea.copy(x = coords.first, y = coords.second) else idea
+                    }
+                    curr.copy(canvas = curr.canvas.copy(ideas = restored))
+                } else curr
+            }
+            activeIdeaDragSnapshot = null
+        }
+        roomMediaHolder?.discardActiveGestures()
+    }
+
     suspend fun resync() {
         val gen = positionGuard.nextPollGeneration()
         try {
@@ -1095,6 +1220,12 @@ class RoomViewModel(
                 val ideas = ideasDeferred.await()
                 val categories = categoriesDeferred.await()
                 val drawings = drawingsDeferred.await()
+
+                val perms = RoomPermissions(room, selfUserId)
+                _permissions.value = perms
+                if (!perms.canEdit) {
+                    rollbackActiveGestures()
+                }
 
                 val now = System.currentTimeMillis()
                 val activeIdeas = ideas.filterNot { tombstones.isDeleted(it.id, now) }
@@ -1123,7 +1254,20 @@ class RoomViewModel(
             roomMediaHolder?.load()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            _message.value = e.message ?: "Failed to resync"
+            val code = (e as? HttpException)?.code()
+            when (code) {
+                403 -> {
+                    stopLoops()
+                    _exitMessage.value = "You were removed from this room"
+                }
+                404 -> {
+                    stopLoops()
+                    _exitMessage.value = "This room was deleted"
+                }
+                else -> if (e !is IOException) {
+                    _message.value = e.message ?: "Failed to resync"
+                }
+            }
         }
     }
 
@@ -1133,9 +1277,7 @@ class RoomViewModel(
             val perms = RoomPermissions(room, selfUserId)
             _permissions.value = perms
             if (!perms.canEdit) {
-                _preview.value = null
-                _selectedElement.value = null
-                activeStrokeId = null
+                rollbackActiveGestures()
             }
             _uiState.update { curr ->
                 if (curr is RoomUiState.Ready) curr.copy(room = room) else curr
@@ -1330,6 +1472,7 @@ class RoomViewModel(
                     imagePreparer = container.imagePreparer,
                     imageCache = container.imageCache,
                     sessionRepository = container.sessionRepository,
+                    whiteboardPrefsStore = container.whiteboardPrefsStore,
                 )
             }
         }

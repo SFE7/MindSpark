@@ -81,7 +81,7 @@ fun IdeaEditorDialog(
         MsTextField(
             value = title,
             onValueChange = {
-                if (it.length <= IDEA_TITLE_MAX) {
+                if (it.length <= IDEA_TITLE_MAX || it.length < title.length) {
                     title = it
                     errorMessage = null
                 }
@@ -105,7 +105,11 @@ fun IdeaEditorDialog(
 
         MsTextField(
             value = description,
-            onValueChange = { if (it.length <= IDEA_DESCRIPTION_MAX) description = it },
+            onValueChange = {
+                if (it.length <= IDEA_DESCRIPTION_MAX || it.length < description.length) {
+                    description = it
+                }
+            },
             placeholder = "Description (max $IDEA_DESCRIPTION_MAX)",
             singleLine = false,
             maxLines = 3,

@@ -1,5 +1,7 @@
 package com.mindspark.compose.core.auth
 
+import java.io.IOException
+
 data class AuthTokens(
     val accessToken: String,
     val refreshToken: String,
@@ -8,3 +10,7 @@ data class AuthTokens(
 )
 
 class SessionExpired : Exception("Session expired")
+
+class AuthRejectedException(message: String) : Exception(message)
+
+class TransientAuthException(message: String) : IOException(message)

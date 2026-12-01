@@ -299,4 +299,47 @@ class AiViewModelTest {
         advanceUntilIdle()
         assertEquals("Session summary", vm.activeSummaryText)
     }
+
+    @Test
+    fun openAndSelectIdeaClearStaleIdeaResultsWhenIdeaChanges() = runTest {
+        val vm = buildVm()
+        vm.open("i1")
+        advanceUntilIdle()
+        vm.improve("improve")
+        vm.actionPlan("Goal")
+        vm.risks()
+        advanceUntilIdle()
+        vm.applyImproved()
+        vm.addImprovedAsNew()
+
+        assertTrue(vm.state.value.improveResult != null)
+        assertTrue(vm.state.value.actionPlanResult != null)
+        assertTrue(vm.state.value.risksResult != null)
+        assertTrue(vm.state.value.improveApplied)
+        assertTrue(vm.state.value.improveAddedAsNew)
+
+        // Switching idea via selectIdea clears stale idea results
+        vm.selectIdea("i2")
+        assertEquals("i2", vm.state.value.selectedIdeaId)
+        assertNull(vm.state.value.improveResult)
+        assertNull(vm.state.value.actionPlanResult)
+        assertNull(vm.state.value.risksResult)
+        assertFalse(vm.state.value.improveApplied)
+        assertFalse(vm.state.value.improveAddedAsNew)
+
+        // Populate again on i2, then open(null) switches to Room mode
+        vm.improve("improve")
+        advanceUntilIdle()
+        assertTrue(vm.state.value.improveResult != null)
+        vm.open(null)
+        advanceUntilIdle()
+        assertEquals(AiMode.Room, vm.state.value.mode)
+
+        // Opening with a different idea clears stale results
+        vm.open("i1")
+        advanceUntilIdle()
+        assertEquals(AiMode.Idea, vm.state.value.mode)
+        assertEquals("i1", vm.state.value.selectedIdeaId)
+        assertNull(vm.state.value.improveResult)
+    }
 }

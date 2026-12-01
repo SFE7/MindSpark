@@ -27,9 +27,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +54,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mindspark.compose.core.auth.AuthUiState
-import com.mindspark.compose.core.auth.AuthViewModel
 import com.mindspark.compose.core.network.ConnectionStatus
 import com.mindspark.compose.features.ai.ui.AiSheet
 import com.mindspark.compose.features.ai.ui.AiViewModel
@@ -86,20 +86,18 @@ fun RoomScreen(
     onBack: () -> Unit,
     onOpenBilling: () -> Unit = {},
     onOpenSession: (String) -> Unit = {},
-    authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
+    currentUserId: Long? = null,
     viewModel: RoomViewModel = viewModel(
         key = "room-$roomId",
         factory = RoomViewModel.provideFactory(
             roomId = roomId,
-            selfUserId = (authViewModel.uiState.value as? AuthUiState.SignedIn)?.user?.id ?: 0L
+            selfUserId = currentUserId ?: 0L
         )
     )
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as MindSparkApplication
     val uiState by viewModel.uiState.collectAsState()
-    val authState by authViewModel.uiState.collectAsState()
-    val currentUserId = (authState as? AuthUiState.SignedIn)?.user?.id
 
     LaunchedEffect(currentUserId) {
         if (currentUserId != null && currentUserId > 0L) {
@@ -131,10 +129,15 @@ fun RoomScreen(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
+        var stoppedOnce = false
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
                 viewModel.startLoops()
+                if (stoppedOnce) {
+                    viewModel.resyncNow()
+                }
             } else if (event == Lifecycle.Event.ON_STOP) {
+                stoppedOnce = true
                 viewModel.stopLoops()
             }
         }
@@ -164,7 +167,7 @@ fun RoomScreen(
     val savedSnapshot by viewModel.savedSnapshot.collectAsState()
     val exportFile by viewModel.exportFile.collectAsState()
 
-    var showSaveSnapshotDialog by remember { mutableStateOf(false) }
+    var showSaveSnapshotDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(message) {
         message?.let {
@@ -213,18 +216,26 @@ fun RoomScreen(
         }
     }
 
+    LaunchedEffect(mediaError) {
+        mediaError?.let {
+            snackbarHostState.showSnackbar(it)
+            mediaHolder?.clearError()
+        }
+    }
+
     var viewport by remember { mutableStateOf(ViewportState(scale = 1f, translation = Offset.Zero)) }
-    var showIdeasSheet by remember { mutableStateOf(false) }
-    var showParticipantsSheet by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var editingIdea by remember { mutableStateOf<Idea?>(null) }
-    var detailIdeaId by remember { mutableStateOf<String?>(null) }
-    var commentIdea by remember { mutableStateOf<Idea?>(null) }
-    var showStartPoolDialog by remember { mutableStateOf(false) }
-    var showTalliesDialog by remember { mutableStateOf(false) }
-    var showAiSheet by remember { mutableStateOf(false) }
-    var isCreatingIdea by remember { mutableStateOf(false) }
-    var creationWorldOffset by remember { mutableStateOf(Offset(500f, 250f)) }
+    var showIdeasSheet by rememberSaveable { mutableStateOf(false) }
+    var showParticipantsSheet by rememberSaveable { mutableStateOf(false) }
+    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
+    var editingIdeaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailIdeaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var commentIdeaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showStartPoolDialog by rememberSaveable { mutableStateOf(false) }
+    var showTalliesDialog by rememberSaveable { mutableStateOf(false) }
+    var showAiSheet by rememberSaveable { mutableStateOf(false) }
+    var isCreatingIdea by rememberSaveable { mutableStateOf(false) }
+    var creationWorldX by rememberSaveable { mutableFloatStateOf(500f) }
+    var creationWorldY by rememberSaveable { mutableFloatStateOf(250f) }
 
     val density = LocalDensity.current.density
     val clipboardManager = LocalClipboardManager.current
@@ -312,6 +323,7 @@ fun RoomScreen(
                         onUpdateDraw = { viewModel.updateDraw(it) },
                         onEndDraw = { viewModel.endDraw() },
                         onSelectTap = {
+                            mediaHolder?.selectImage(null)
                             viewModel.selectAt(
                                 it,
                                 tolerance = toleranceInWorldUnits(18f * density, viewport, density)
@@ -319,13 +331,21 @@ fun RoomScreen(
                         },
                         onSelectDrag = { viewModel.dragSelected(it) },
                         onSelectDrop = { viewModel.dropSelected() },
-                        onEraserTap = { viewModel.eraseAt(it, currentUserId = currentUserId) },
+                        onEraserTap = {
+                            viewModel.eraseAt(
+                                it,
+                                tolerance = toleranceInWorldUnits(18f * density, viewport, density),
+                                currentUserId = currentUserId
+                            )
+                        },
                         onIdeaTap = { tapPoint ->
-                            creationWorldOffset = tapPoint
+                            creationWorldX = tapPoint.x
+                            creationWorldY = tapPoint.y
                             isCreatingIdea = true
                         },
                         onCursorMove = { viewModel.sendCursor(it) },
-                        onCursorLeave = { viewModel.sendCursorLeave() }
+                        onCursorLeave = { viewModel.sendCursorLeave() },
+                        onEmptyTap = { mediaHolder?.selectImage(null) }
                     ) {
                         DrawingLayer(
                             elements = state.canvas.elements,
@@ -350,6 +370,8 @@ fun RoomScreen(
                                 onDrop = { id -> mediaHolder.onImageDrop(id) },
                                 onDiscard = { id -> mediaHolder.discardImageGesture(id) },
                                 onDelete = { img -> mediaHolder.deleteImage(img) },
+                                onDragDelta = { id, dx, dy -> mediaHolder.onImageDragDelta(id, dx, dy) },
+                                onResizeDelta = { id, dw, dh -> mediaHolder.onImageResizeDelta(id, dw, dh) },
                             )
                         }
 
@@ -373,7 +395,7 @@ fun RoomScreen(
                                         detailIdeaId = idea.id
                                     },
                                     onCommentClick = {
-                                        commentIdea = idea
+                                        commentIdeaId = idea.id
                                     }
                                 )
                             }
@@ -476,40 +498,44 @@ fun RoomScreen(
                                     description = desc,
                                     color = color,
                                     categoryId = catId,
-                                    atWorld = creationWorldOffset
+                                    atWorld = Offset(creationWorldX, creationWorldY)
                                 )
                                 isCreatingIdea = false
                             }
                         )
                     }
 
+                    val editingIdea = editingIdeaId?.let { id ->
+                        state.canvas.ideas.find { it.id == id }
+                    }
                     if (editingIdea != null) {
                         IdeaEditorDialog(
                             initialIdea = editingIdea,
                             categories = state.canvas.categories,
-                            onDismiss = { editingIdea = null },
+                            onDismiss = { editingIdeaId = null },
                             onSave = { title, desc, color, catId ->
-                                editingIdea?.let {
-                                    viewModel.updateIdea(
-                                        id = it.id,
-                                        title = title,
-                                        description = desc,
-                                        color = color,
-                                        categoryId = catId
-                                    )
-                                }
-                                editingIdea = null
+                                viewModel.updateIdea(
+                                    id = editingIdea.id,
+                                    title = title,
+                                    description = desc,
+                                    color = color,
+                                    categoryId = catId
+                                )
+                                editingIdeaId = null
                             }
                         )
                     }
 
+                    val commentIdea = commentIdeaId?.let { id ->
+                        state.canvas.ideas.find { it.id == id }
+                    }
                     if (commentIdea != null) {
                         CommentsSheet(
-                            ideaId = commentIdea!!.id,
-                            ideaTitle = commentIdea!!.title,
+                            ideaId = commentIdea.id,
+                            ideaTitle = commentIdea.title,
                             canEdit = canEdit,
                             currentUserId = currentUserId,
-                            onDismiss = { commentIdea = null }
+                            onDismiss = { commentIdeaId = null }
                         )
                     }
 
@@ -530,7 +556,7 @@ fun RoomScreen(
                             onPoolRemoveVote = { poolHolder?.remove(selectedDetailIdea.id) },
                             onEdit = {
                                 detailIdeaId = null
-                                editingIdea = selectedDetailIdea
+                                editingIdeaId = selectedDetailIdea.id
                             },
                             onDelete = {
                                 detailIdeaId = null
@@ -538,7 +564,7 @@ fun RoomScreen(
                             },
                             onComments = {
                                 detailIdeaId = null
-                                commentIdea = selectedDetailIdea
+                                commentIdeaId = selectedDetailIdea.id
                             },
                             onAskAi = {
                                 detailIdeaId = null

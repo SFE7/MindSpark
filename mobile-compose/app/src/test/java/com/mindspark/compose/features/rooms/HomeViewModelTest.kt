@@ -135,6 +135,29 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun onScreenEnteredSkipsFirstDuplicateRefreshThenRefreshesWithoutLoadingFlicker() = runTest(testDispatcher) {
+        val repo = FakeRoomRepository()
+        repo.rooms = mutableListOf(sampleRoom("1", "Room 1"))
+        val vm = HomeViewModel(repo)
+        advanceUntilIdle()
+        assertEquals(1, repo.listCalls)
+        assertTrue(vm.uiState.value is HomeUiState.Success)
+
+        // First onScreenEntered() right after init is skipped
+        vm.onScreenEntered()
+        advanceUntilIdle()
+        assertEquals(1, repo.listCalls)
+
+        // Second onScreenEntered() refreshes without resetting uiState to Loading
+        repo.rooms = mutableListOf(sampleRoom("1", "Room 1"), sampleRoom("2", "Room 2"))
+        vm.onScreenEntered()
+        assertTrue(vm.uiState.value is HomeUiState.Success)
+        advanceUntilIdle()
+        assertEquals(2, repo.listCalls)
+        assertEquals(2, (vm.uiState.value as HomeUiState.Success).rooms.size)
+    }
+
+    @Test
     fun openCallsReopenAndSetsNavigateToRoom() = runTest(testDispatcher) {
         val room = sampleRoom("r1", "Sprint")
         viewModel.open(room)
@@ -161,12 +184,14 @@ class HomeViewModelTest {
 
     private class FakeRoomRepository : RoomRepository {
         var rooms = mutableListOf<Room>()
+        var listCalls = 0
         var joinCalls = 0
         var reopenedId: String? = null
         var throwOnList: Throwable? = null
         var throwOnAction: Throwable? = null
 
         override suspend fun listRooms(): List<Room> {
+            listCalls++
             throwOnList?.let { throw it }
             return rooms.toList()
         }

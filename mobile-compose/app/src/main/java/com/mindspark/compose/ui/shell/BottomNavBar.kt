@@ -1,5 +1,6 @@
 package com.mindspark.compose.ui.shell
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.GridView
@@ -12,20 +13,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.mindspark.compose.R
 import com.mindspark.compose.ui.Routes
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 
 private data class BottomNavItem(
     val route: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val icon: ImageVector
 )
 
 private val bottomNavItems = listOf(
-    BottomNavItem(Routes.HOME, "Rooms", Icons.Outlined.GridView),
-    BottomNavItem(Routes.SESSIONS, "Sessions", Icons.Outlined.History),
-    BottomNavItem(Routes.BILLING, "Plans", Icons.Outlined.CreditCard)
+    BottomNavItem(Routes.HOME, R.string.nav_rooms, Icons.Outlined.GridView),
+    BottomNavItem(Routes.SESSIONS, R.string.nav_sessions, Icons.Outlined.History),
+    BottomNavItem(Routes.BILLING, R.string.nav_plans, Icons.Outlined.CreditCard)
 )
 
 @Composable
@@ -41,18 +44,19 @@ fun BottomNavBar(
     ) {
         bottomNavItems.forEach { item ->
             val selected = currentRoute == item.route
+            val label = stringResource(item.labelRes)
             NavigationBarItem(
                 selected = selected,
                 onClick = { onSelectRoute(item.route) },
                 icon = {
                     Icon(
                         imageVector = item.icon,
-                        contentDescription = item.label
+                        contentDescription = label
                     )
                 },
                 label = {
                     Text(
-                        text = item.label,
+                        text = label,
                         fontFamily = MsFonts.Body
                     )
                 },

@@ -18,8 +18,3 @@ fun timeAgo(createdAtIso: String, nowMillis: Long = System.currentTimeMillis()):
     val days = hours / 24L
     return "${days}d ago"
 }
-
-fun routeForActionUrl(actionUrl: String?): String? {
-    val trimmed = actionUrl?.trim()?.removePrefix("/") ?: return null
-    return trimmed.ifEmpty { null }
-}

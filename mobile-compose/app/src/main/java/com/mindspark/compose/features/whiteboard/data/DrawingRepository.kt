@@ -1,6 +1,7 @@
 package com.mindspark.compose.features.whiteboard.data
 
 import com.mindspark.compose.features.whiteboard.model.DrawingDto
+import retrofit2.HttpException
 
 interface DrawingRepository {
     suspend fun list(roomId: String): List<DrawingDto>
@@ -26,6 +27,7 @@ class NetworkDrawingRepository(private val api: DrawingApi) : DrawingRepository 
         api.move(roomId, id, DrawingMoveRequest(offsetX, offsetY))
 
     override suspend fun delete(roomId: String, id: String) {
-        api.delete(roomId, id)
+        val res = api.delete(roomId, id)
+        if (!res.isSuccessful) throw HttpException(res)
     }
 }

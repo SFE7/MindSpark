@@ -128,8 +128,8 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun leaveRoomHitsDeleteApiRoomsIdLeave() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody(TestFixtures.fixture("room.json")))
+    fun leaveRoomHitsDeleteApiRoomsIdLeaveAndSucceedsOn204() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204).setBody(""))
         repository.leaveRoom("r1")
         val req = server.takeRequest()
 
@@ -138,8 +138,8 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun removeMemberHitsDeleteApiRoomsIdMembersMemberId() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody(TestFixtures.fixture("room.json")))
+    fun removeMemberHitsDeleteApiRoomsIdMembersMemberIdAndSucceedsOn204() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204).setBody(""))
         repository.removeMember("r1", 2L)
         val req = server.takeRequest()
 
@@ -148,13 +148,34 @@ class RoomRepositoryTest {
     }
 
     @Test
-    fun deleteRoomHitsDeleteApiRoomsId() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody(""))
+    fun deleteRoomHitsDeleteApiRoomsIdAndSucceedsOn204() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204).setBody(""))
         repository.deleteRoom("r1")
         val req = server.takeRequest()
 
         assertEquals("DELETE", req.method)
         assertEquals("/api/rooms/r1", req.path)
+    }
+
+    @Test
+    fun leaveRemoveDeleteThrowHttpExceptionOn403Or409() = runTest {
+        server.enqueue(MockResponse().setResponseCode(403).setBody("{}"))
+        val leaveErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.leaveRoom("r1") }
+        }
+        assertEquals(403, leaveErr.code())
+
+        server.enqueue(MockResponse().setResponseCode(409).setBody("{}"))
+        val removeErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.removeMember("r1", 2L) }
+        }
+        assertEquals(409, removeErr.code())
+
+        server.enqueue(MockResponse().setResponseCode(403).setBody("{}"))
+        val deleteErr = assertThrows(retrofit2.HttpException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.deleteRoom("r1") }
+        }
+        assertEquals(403, deleteErr.code())
     }
 
     @Test

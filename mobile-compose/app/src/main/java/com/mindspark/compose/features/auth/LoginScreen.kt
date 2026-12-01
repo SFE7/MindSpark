@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mindspark.compose.R
@@ -33,6 +35,7 @@ import com.mindspark.compose.ui.components.GlassPanel
 import com.mindspark.compose.ui.components.MsButton
 import com.mindspark.compose.ui.components.MsButtonKind
 import com.mindspark.compose.ui.components.StarfieldBackground
+import com.mindspark.compose.ui.theme.MindSparkTheme
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 
@@ -55,6 +58,24 @@ fun LoginScreen(
         )
     }
 
+    val errorState = uiState as? AuthUiState.Error
+    LoginContent(
+        isBusy = uiState is AuthUiState.Loading,
+        errorMessage = errorState?.message,
+        onSignInClick = { launcher.launch(loginLauncher.authIntent()) },
+        onRetryClick = if (errorState?.showRetry == true) { { viewModel.retryRestore() } } else null,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun LoginContent(
+    isBusy: Boolean,
+    errorMessage: String?,
+    onSignInClick: () -> Unit,
+    onRetryClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     StarfieldBackground(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -72,13 +93,13 @@ fun LoginScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.mindspark_mascot),
-                        contentDescription = "MindSpark",
+                        contentDescription = stringResource(R.string.brand_name),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.size(88.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "MindSpark",
+                        text = stringResource(R.string.brand_name),
                         color = MsColors.Text,
                         fontFamily = MsFonts.Display,
                         fontWeight = FontWeight.ExtraBold,
@@ -86,7 +107,7 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Collaborative whiteboarding & brainstorming",
+                        text = stringResource(R.string.login_subtitle),
                         color = MsColors.TextSecondary,
                         fontFamily = MsFonts.Body,
                         fontSize = 14.sp,
@@ -94,11 +115,8 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.height(28.dp))
 
-                    val isBusy = uiState is AuthUiState.Loading
                     MsButton(
-                        onClick = {
-                            launcher.launch(loginLauncher.authIntent())
-                        },
+                        onClick = onSignInClick,
                         enabled = !isBusy,
                         kind = MsButtonKind.Primary,
                         modifier = Modifier.fillMaxWidth()
@@ -111,7 +129,7 @@ fun LoginScreen(
                             )
                         } else {
                             Text(
-                                text = "Sign in with MindSpark",
+                                text = stringResource(R.string.sign_in_button),
                                 fontFamily = MsFonts.Body,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp
@@ -119,7 +137,6 @@ fun LoginScreen(
                         }
                     }
 
-                    val errorMessage = (uiState as? AuthUiState.Error)?.message
                     if (errorMessage != null) {
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
@@ -129,9 +146,37 @@ fun LoginScreen(
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
                         )
+                        if (onRetryClick != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MsButton(
+                                onClick = onRetryClick,
+                                enabled = !isBusy,
+                                kind = MsButtonKind.Ghost,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_retry),
+                                    fontFamily = MsFonts.Body,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LoginContentPreview() {
+    MindSparkTheme {
+        LoginContent(
+            isBusy = false,
+            errorMessage = null,
+            onSignInClick = {}
+        )
     }
 }

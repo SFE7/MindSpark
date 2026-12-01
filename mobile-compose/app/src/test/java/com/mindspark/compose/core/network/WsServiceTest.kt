@@ -88,8 +88,10 @@ class WsServiceTest {
         var refreshCalls = 0
         override fun refresh(refreshToken: String): AuthTokens {
             refreshCalls++
+            if (failWithIo) throw java.io.IOException("offline")
             return nextTokens ?: AuthTokens("refreshed-token", "new-refresh", "id-token", 3600000L)
         }
+        var failWithIo = false
         override fun logout(refreshToken: String) {}
     }
 
@@ -105,7 +107,7 @@ class WsServiceTest {
     @Test
     fun connectsWithTokenInQueryAndSendsAuthMessage() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
         val events = mutableListOf<RoomEvent>()
 
         service.connect("r1") { events.add(it) }
@@ -123,7 +125,7 @@ class WsServiceTest {
     @Test
     fun serverPingIsAnsweredWithPong() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
 
         service.connect("r1") {}
         runCurrent()
@@ -138,7 +140,7 @@ class WsServiceTest {
     @Test
     fun close4401RefreshesTokenAndReconnectsWithNewToken() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
 
         service.connect("r1") {}
         runCurrent()
@@ -153,9 +155,34 @@ class WsServiceTest {
     }
 
     @Test
+    fun close4401WithIOExceptionBacksOffAndReconnectsInsteadOfDisconnecting() = runTest {
+        val connector = FakeWsConnector()
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
+
+        service.connect("r1") {}
+        runCurrent()
+        assertEquals(ConnectionStatus.Connected, service.status.value)
+
+        fakeGateway.failWithIo = true
+        val socket1 = connector.sockets[0]
+        socket1.listener.onClosed(socket1, 4401, "Token expired")
+        runCurrent()
+
+        assertEquals(ConnectionStatus.Reconnecting, service.status.value)
+        assertEquals(1, connector.openedUrls.size)
+
+        fakeGateway.failWithIo = false
+        advanceTimeBy(1001)
+        runCurrent()
+
+        assertEquals(2, connector.openedUrls.size)
+        assertEquals(ConnectionStatus.Connected, service.status.value)
+    }
+
+    @Test
     fun close4403And4404EmitSocketClosedAndDoNotReconnect() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
         val events = mutableListOf<RoomEvent>()
 
         service.connect("r1") { events.add(it) }
@@ -172,7 +199,7 @@ class WsServiceTest {
 
         events.clear()
         val connector2 = FakeWsConnector()
-        val service2 = WsService(env, authService, connector2, this)
+        val service2 = WsService(env, authService, connector2, this, StandardTestDispatcher(testScheduler))
         service2.connect("r1") { events.add(it) }
         runCurrent()
         val socket2 = connector2.sockets[0]
@@ -186,7 +213,7 @@ class WsServiceTest {
     @Test
     fun otherCloseReconnectsWithBackoffCappedAtTenSeconds() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
 
         service.connect("r1") {}
         runCurrent()
@@ -221,7 +248,7 @@ class WsServiceTest {
     @Test
     fun resumeReconnectsAndRunsResyncOnce() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
         var resyncCount = 0
         service.onResync { resyncCount++ }
 
@@ -238,7 +265,7 @@ class WsServiceTest {
     @Test
     fun malformedFrameIsIgnoredAndStreamStaysOpen() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
         val events = mutableListOf<RoomEvent>()
 
         service.connect("r1") { events.add(it) }
@@ -256,7 +283,7 @@ class WsServiceTest {
     @Test
     fun closeStopsReconnecting() = runTest {
         val connector = FakeWsConnector()
-        val service = WsService(env, authService, connector, this)
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
 
         service.connect("r1") {}
         runCurrent()
@@ -296,5 +323,50 @@ class WsServiceTest {
         assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent(removedJson) is RoomEvent.MediaChanged)
         assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"idea-attachment-added"}""") is RoomEvent.MediaChanged)
         assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"idea-attachment-removed"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"CANVAS_IMAGE_ADDED"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"canvas-image-added"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"CANVAS_IMAGE_UPDATED"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"canvas-image-updated"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"CANVAS_IMAGE_DELETED"}""") is RoomEvent.MediaChanged)
+        assertTrue(com.mindspark.compose.features.whiteboard.model.parseRoomEvent("""{"type":"canvas-image-deleted"}""") is RoomEvent.MediaChanged)
     }
+
+    @Test
+    fun staleSocketCallbacksAfterReconnectOrCloseAreIgnored() = runTest {
+        val connector = FakeWsConnector()
+        val service = WsService(env, authService, connector, this, StandardTestDispatcher(testScheduler))
+        val events = mutableListOf<RoomEvent>()
+
+        service.connect("r1") { events.add(it) }
+        runCurrent()
+        val staleSocket = connector.sockets[0]
+
+        // Reconnect supersedes staleSocket with a new generation
+        service.onAppResumed()
+        runCurrent()
+        assertEquals(2, connector.sockets.size)
+        assertEquals(ConnectionStatus.Connected, service.status.value)
+
+        // Callbacks on staleSocket must be ignored
+        staleSocket.listener.onMessage(staleSocket, """{"type":"ping"}""")
+        staleSocket.listener.onClosed(staleSocket, 4403, "Forbidden")
+        runCurrent()
+        assertEquals(ConnectionStatus.Connected, service.status.value)
+        assertTrue(events.none { it is RoomEvent.SocketClosed })
+
+        // Close increments generation and cancels pending work
+        service.close()
+        runCurrent()
+        assertEquals(ConnectionStatus.Disconnected, service.status.value)
+        connector.sockets[1].listener.onOpen(connector.sockets[1], dummyResponse())
+        runCurrent()
+        assertEquals(ConnectionStatus.Disconnected, service.status.value)
+    }
+
+    private fun dummyResponse(): okhttp3.Response = okhttp3.Response.Builder()
+        .request(Request.Builder().url("http://localhost/").build())
+        .protocol(okhttp3.Protocol.HTTP_1_1)
+        .code(101)
+        .message("Switching Protocols")
+        .build()
 }

@@ -9,11 +9,14 @@ import com.mindspark.compose.features.billing.logic.PlanRules
 import com.mindspark.compose.features.billing.model.PaymentConfigResponse
 import com.mindspark.compose.features.billing.model.Plan
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,7 +27,8 @@ class BillingViewModel(
     private val repository: BillingRepository,
     private val pendingStore: PendingCheckoutStore,
     private val refreshToken: suspend () -> Boolean,
-    private val clock: () -> Long = { System.currentTimeMillis() }
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<BillingUiState>(BillingUiState.Loading)
@@ -36,7 +40,10 @@ class BillingViewModel(
     private val _simulatedPlan = MutableStateFlow<Plan?>(null)
     val simulatedPlan: StateFlow<Plan?> = _simulatedPlan.asStateFlow()
 
-    private var verifying = false
+    private var verifyInFlight = false
+    private var verifyingUi = false
+    private var pendingNotice: String? = null
+    private var pendingError: String? = null
 
     init {
         loadAll()
@@ -53,20 +60,26 @@ class BillingViewModel(
             val usage = try { repository.roomUsage().activeRoomsCount } catch (e: CancellationException) { throw e } catch (_: IOException) { ioFailures++; 0 } catch (_: Exception) { 0 }
             val history = try { repository.history() } catch (e: CancellationException) { throw e } catch (_: IOException) { ioFailures++; emptyList() } catch (_: Exception) { emptyList() }
             val config = try { repository.paymentConfig() } catch (e: CancellationException) { throw e } catch (_: IOException) { ioFailures++; PaymentConfigResponse() } catch (_: Exception) { PaymentConfigResponse() }
+            val hasPending = withContext(ioDispatcher) { pendingStore.read() != null }
 
             if (ioFailures == 5) {
                 _uiState.value = BillingUiState.Error("Unable to reach billing service. Check your connection.")
             } else {
                 val prev = _uiState.value as? BillingUiState.Ready
+                val notice = prev?.notice ?: pendingNotice
+                val error = prev?.error ?: pendingError
+                pendingNotice = null
+                pendingError = null
                 _uiState.value = BillingUiState.Ready(
                     plans = plans,
                     subscription = sub,
                     activeRooms = usage,
                     history = history,
                     paymentConfig = config,
-                    notice = prev?.notice,
-                    error = prev?.error,
-                    verifying = verifying
+                    notice = notice,
+                    error = error,
+                    verifying = verifyingUi,
+                    hasPendingCheckout = hasPending
                 )
             }
         }
@@ -84,6 +97,7 @@ class BillingViewModel(
                 val res = repository.startCheckout(plan.code)
                 if (!res.checkoutUrl.isNullOrBlank()) {
                     pendingStore.save(res.checkoutId, clock())
+                    updateReady { it.copy(hasPendingCheckout = true) }
                     _openBrowser.value = res.checkoutUrl
                 } else {
                     _simulatedPlan.value = plan
@@ -154,20 +168,23 @@ class BillingViewModel(
     }
 
     fun verifyPending() {
-        val pending = pendingStore.read() ?: return
-        if (verifying) return
-        verifying = true
-        updateReady { it.copy(verifying = true, error = null, notice = null) }
+        if (verifyInFlight) return
+        verifyInFlight = true
 
         viewModelScope.launch {
             try {
+                val pending = withContext(ioDispatcher) { pendingStore.read() } ?: return@launch
+                verifyingUi = true
+                pendingNotice = null
+                pendingError = null
+                updateReady { it.copy(verifying = true, hasPendingCheckout = true, error = null, notice = null) }
                 for (attempt in 1..MAX_VERIFY_ATTEMPTS) {
                     val response = repository.confirmCheckout(pending.id)
                     if (response.isSuccessful) {
                         val body = response.body()
                         if (body?.status == "ACTIVATED") {
                             pendingStore.clear()
-                            updateReady { it.copy(notice = "Subscription activated") }
+                            setNotice("Subscription activated", hasPendingCheckout = false)
                             postActionSync()
                             return@launch
                         }
@@ -175,7 +192,7 @@ class BillingViewModel(
                             delay(body?.retryAfterMs ?: DEFAULT_RETRY_MS)
                             continue
                         }
-                        updateReady { it.copy(error = "Payment is still finalizing in Polar. Please retry verification shortly.") }
+                        setError("Payment is still finalizing in Polar. Please retry verification shortly.")
                         return@launch
                     }
 
@@ -185,32 +202,37 @@ class BillingViewModel(
                     if (code == 409 && errorCode == "PAYMENT_NOT_COMPLETED") {
                         val polarStatus = parseJsonField(errorJson, "polarStatus")
                         if (polarStatus == "open") {
-                            updateReady {
-                                it.copy(
-                                    notice = "Payment not completed yet. Finish checkout in the browser, then come back.",
-                                    error = null
-                                )
-                            }
+                            setNotice(
+                                "Payment not completed yet. Finish checkout in the browser, then come back.",
+                                hasPendingCheckout = true
+                            )
                         } else {
                             pendingStore.clear()
-                            updateReady { it.copy(notice = "Checkout was not completed. Your plan was not changed.") }
+                            setNotice(
+                                "Checkout was not completed. Your plan was not changed.",
+                                hasPendingCheckout = false
+                            )
                         }
                         return@launch
                     }
                     if (code == 403 || code == 400) {
                         pendingStore.clear()
-                        updateReady { it.copy(error = "Checkout could not be verified (${errorCode ?: code}).") }
+                        setError(
+                            "Checkout could not be verified (${errorCode ?: code}).",
+                            hasPendingCheckout = false
+                        )
                         return@launch
                     }
-                    updateReady { it.copy(error = "Could not verify the payment right now. Check your connection and retry.") }
+                    setError("Could not verify the payment right now. Check your connection and retry.")
                     return@launch
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
-                updateReady { it.copy(error = "Could not verify the payment right now. Check your connection and retry.") }
+                setError("Could not verify the payment right now. Check your connection and retry.")
             } finally {
-                verifying = false
+                verifyInFlight = false
+                verifyingUi = false
                 updateReady { it.copy(verifying = false) }
             }
         }
@@ -218,15 +240,47 @@ class BillingViewModel(
 
     fun dismissPending() {
         pendingStore.clear()
-        updateReady { it.copy(notice = null, error = null) }
+        pendingNotice = null
+        pendingError = null
+        updateReady { it.copy(notice = null, error = null, hasPendingCheckout = false) }
+    }
+
+    fun dismissError() {
+        pendingError = null
+        updateReady { it.copy(error = null) }
     }
 
     fun reset() {
         pendingStore.clear()
-        verifying = false
+        verifyInFlight = false
+        verifyingUi = false
+        pendingNotice = null
+        pendingError = null
         _openBrowser.value = null
         _simulatedPlan.value = null
         _uiState.value = BillingUiState.Loading
+    }
+
+    private fun setNotice(message: String, hasPendingCheckout: Boolean) {
+        if (_uiState.value is BillingUiState.Ready) {
+            updateReady { it.copy(notice = message, error = null, hasPendingCheckout = hasPendingCheckout) }
+        } else {
+            pendingNotice = message
+            pendingError = null
+        }
+    }
+
+    private fun setError(message: String, hasPendingCheckout: Boolean? = null) {
+        if (_uiState.value is BillingUiState.Ready) {
+            updateReady {
+                it.copy(
+                    error = message,
+                    hasPendingCheckout = hasPendingCheckout ?: it.hasPendingCheckout
+                )
+            }
+        } else {
+            pendingError = message
+        }
     }
 
     private suspend fun postActionSync() {

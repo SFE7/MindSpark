@@ -38,14 +38,25 @@ class SessionsViewModel(
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
     private var searchJob: Job? = null
+    private var skipNextEnterRefresh = true
 
     init {
         refresh()
     }
 
+    fun onScreenEntered() {
+        if (skipNextEnterRefresh) {
+            skipNextEnterRefresh = false
+            return
+        }
+        refresh()
+    }
+
     fun refresh() {
         viewModelScope.launch {
-            _uiState.value = SessionsUiState.Loading
+            if (_uiState.value !is SessionsUiState.Success) {
+                _uiState.value = SessionsUiState.Loading
+            }
             try {
                 val items = repository.list(_roomFilter.value, _query.value)
                 _uiState.value = SessionsUiState.Success(items)

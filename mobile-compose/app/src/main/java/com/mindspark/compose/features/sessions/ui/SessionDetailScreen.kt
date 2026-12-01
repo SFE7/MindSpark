@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +41,7 @@ import com.mindspark.compose.ui.components.CodePill
 import com.mindspark.compose.ui.components.GlassPanel
 import com.mindspark.compose.ui.components.MsButton
 import com.mindspark.compose.ui.components.MsButtonKind
+import com.mindspark.compose.ui.components.MsDialog
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 
@@ -55,6 +57,7 @@ fun SessionDetailScreen(
     val actionError by viewModel.actionError.collectAsState()
     val deleted by viewModel.deleted.collectAsState()
     var shareMenuOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(exportedFile) {
         val file = exportedFile ?: return@LaunchedEffect
@@ -81,39 +84,48 @@ fun SessionDetailScreen(
                     tint = MsColors.Text
                 )
             }
-            Box {
-                MsButton(
-                    onClick = { shareMenuOpen = true },
-                    enabled = !exporting,
-                    kind = MsButtonKind.Primary
-                ) {
-                    Text(if (exporting) "Exporting..." else "Share ▾")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete snapshot",
+                        tint = MsColors.Coral
+                    )
                 }
-                DropdownMenu(
-                    expanded = shareMenuOpen,
-                    onDismissRequest = { shareMenuOpen = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Markdown (.md)") },
-                        onClick = {
-                            shareMenuOpen = false
-                            viewModel.export(ExportFormat.md)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("JSON (.json)") },
-                        onClick = {
-                            shareMenuOpen = false
-                            viewModel.export(ExportFormat.json)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("CSV (.csv)") },
-                        onClick = {
-                            shareMenuOpen = false
-                            viewModel.export(ExportFormat.csv)
-                        }
-                    )
+                Box {
+                    MsButton(
+                        onClick = { shareMenuOpen = true },
+                        enabled = !exporting,
+                        kind = MsButtonKind.Primary
+                    ) {
+                        Text(if (exporting) "Exporting..." else "Share ▾")
+                    }
+                    DropdownMenu(
+                        expanded = shareMenuOpen,
+                        onDismissRequest = { shareMenuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Markdown (.md)") },
+                            onClick = {
+                                shareMenuOpen = false
+                                viewModel.export(ExportFormat.md)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("JSON (.json)") },
+                            onClick = {
+                                shareMenuOpen = false
+                                viewModel.export(ExportFormat.json)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("CSV (.csv)") },
+                            onClick = {
+                                shareMenuOpen = false
+                                viewModel.export(ExportFormat.csv)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -125,6 +137,46 @@ fun SessionDetailScreen(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
+        }
+
+        if (confirmDelete) {
+            MsDialog(onDismissRequest = { confirmDelete = false }) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "Delete snapshot?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = MsFonts.Display,
+                        color = MsColors.Text
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "This snapshot will be permanently deleted.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MsColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                    ) {
+                        MsButton(
+                            onClick = { confirmDelete = false },
+                            kind = MsButtonKind.Ghost
+                        ) {
+                            Text("Cancel")
+                        }
+                        MsButton(
+                            onClick = {
+                                confirmDelete = false
+                                viewModel.delete()
+                            },
+                            kind = MsButtonKind.Coral
+                        ) {
+                            Text("Delete")
+                        }
+                    }
+                }
+            }
         }
 
         when (val state = uiState) {

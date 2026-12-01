@@ -13,11 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mindspark.compose.features.billing.model.BillingRecord
 import com.mindspark.compose.ui.components.GlassPanel
 import com.mindspark.compose.ui.components.StatusBadge
 import com.mindspark.compose.ui.components.StatusBadgeKind
+import com.mindspark.compose.ui.theme.MindSparkTheme
 import com.mindspark.compose.ui.theme.MsColors
 import com.mindspark.compose.ui.theme.MsFonts
 import java.util.Locale
@@ -67,5 +69,23 @@ fun BillingHistoryItem(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun BillingHistoryItemPreview() {
+    MindSparkTheme {
+        BillingHistoryItem(
+            record = BillingRecord(
+                id = "inv-1",
+                planCode = "PREMIUM",
+                amountCents = 1500,
+                status = "PAID",
+                createdAt = "2026-12-01T10:00:00Z",
+                invoiceNumber = "INV-1042",
+                eventType = "INVOICE_PAID"
+            )
+        )
     }
 }

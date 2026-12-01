@@ -1,14 +1,24 @@
 package com.mindspark.compose.features.billing.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Plan(
     val code: String = "FREE",
     val name: String = "Free",
     val priceCents: Int = 0,
+    @SerialName("maxActiveRooms")
+    @JsonNames("maxRooms")
     val maxRooms: Int = 3,
+    @SerialName("maxParticipantsPerRoom")
+    @JsonNames("maxParticipants")
     val maxParticipants: Int = 5,
+    @SerialName("aiDailyLimit")
+    @JsonNames("maxAiCallsPerDay")
     val maxAiCallsPerDay: Int = 10,
     val features: List<String> = emptyList(),
     val description: String = "",
@@ -19,12 +29,19 @@ data class Plan(
     val aiDailyLimit: Int get() = maxAiCallsPerDay
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SubscriptionMeResponse(
     val planCode: String = "FREE",
     val status: String = "ACTIVE",
+    @SerialName("maxActiveRooms")
+    @JsonNames("maxRooms")
     val maxRooms: Int = 3,
+    @SerialName("maxParticipantsPerRoom")
+    @JsonNames("maxParticipants")
     val maxParticipants: Int = 5,
+    @SerialName("aiDailyLimit")
+    @JsonNames("maxAiCallsPerDay")
     val maxAiCallsPerDay: Int = 10,
     val currentPeriodEnd: String? = null,
     val cancelAtPeriodEnd: Boolean = false,

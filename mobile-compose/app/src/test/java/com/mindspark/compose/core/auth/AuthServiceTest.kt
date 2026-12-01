@@ -32,10 +32,53 @@ class AuthServiceTest {
         assertEquals(1, gateway.refreshCalls)
     }
 
-    @Test fun refreshFailureClearsStoreAndThrowsSessionExpired() {
-        gateway.failRefresh = true
+    @Test fun refreshRejectionClearsStoreAndThrowsSessionExpired() {
+        gateway.rejectRefresh = true
         service.saveLogin(tokens("a1"))
         assertThrows(SessionExpired::class.java) { service.refreshAccessToken("a1") }
+        assertNull(store.read())
+        assertTrue(service.sessionExpired.value)
+    }
+
+    @Test fun refreshIOExceptionPreservesStoreAndDoesNotExpireSession() {
+        gateway.failRefresh = true
+        service.saveLogin(tokens("a1"))
+        assertThrows(IOException::class.java) { service.refreshAccessToken("a1") }
+        assertEquals("a1", store.read()?.accessToken)
+        assertFalse(service.sessionExpired.value)
+    }
+
+    @Test fun refreshTransient5xxPreservesStoreAndDoesNotExpireSession() {
+        gateway.transientRefresh = true
+        service.saveLogin(tokens("a1"))
+        assertThrows(TransientAuthException::class.java) { service.refreshAccessToken("a1") }
+        assertEquals("a1", store.read()?.accessToken)
+        assertFalse(service.sessionExpired.value)
+    }
+
+    @Test fun validAccessTokenReturnsStaleTokenOnIOException() {
+        gateway.failRefresh = true
+        val expiry = 60_000L
+        val svc = AuthService(gateway, store, clock = { expiry - 10_000L })
+        svc.saveLogin(AuthTokens("a1", "r1", "i1", expiry))
+        val token = svc.validAccessToken()
+        assertEquals("a1", token)
+        assertFalse(svc.sessionExpired.value)
+    }
+
+    @Test fun forceRefreshAccessTokenRefreshesAndHandlesErrors() {
+        service.saveLogin(tokens("a1"))
+        assertTrue(service.forceRefreshAccessToken())
+        assertEquals("a2", store.read()?.accessToken)
+
+        gateway.failRefresh = true
+        assertFalse(service.forceRefreshAccessToken())
+        assertEquals("a2", store.read()?.accessToken)
+        assertFalse(service.sessionExpired.value)
+
+        gateway.failRefresh = false
+        gateway.rejectRefresh = true
+        assertFalse(service.forceRefreshAccessToken())
         assertNull(store.read())
         assertTrue(service.sessionExpired.value)
     }
@@ -61,9 +104,13 @@ class AuthServiceTest {
 class FakeGateway : AuthGateway {
     var refreshCalls = 0
     var failRefresh = false
+    var rejectRefresh = false
+    var transientRefresh = false
 
     override fun refresh(refreshToken: String): AuthTokens {
         refreshCalls++
+        if (rejectRefresh) throw AuthRejectedException("invalid_grant")
+        if (transientRefresh) throw TransientAuthException("503")
         if (failRefresh) throw IOException("network error")
         return AuthTokens("a2", "r2", "i2", Long.MAX_VALUE)
     }

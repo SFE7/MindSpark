@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.mindspark.compose.MindSparkApplication
 import com.mindspark.compose.features.notifications.data.NotificationRepository
-import com.mindspark.compose.features.notifications.logic.routeForActionUrl
+import com.mindspark.compose.ui.logic.routeForActionUrl
 import com.mindspark.compose.features.notifications.model.NotificationItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

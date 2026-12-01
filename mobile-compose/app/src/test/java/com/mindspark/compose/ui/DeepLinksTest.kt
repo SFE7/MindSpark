@@ -23,11 +23,15 @@ class DeepLinksTest {
     }
 
     @Test
-    fun `returns null for blank or unknown urls`() {
+    fun `returns null for blank, unknown, or external urls`() {
         assertNull(routeForActionUrl(null))
         assertNull(routeForActionUrl(""))
         assertNull(routeForActionUrl("   "))
         assertNull(routeForActionUrl("/admin"))
         assertNull(routeForActionUrl("/unknown/123"))
+        assertNull(routeForActionUrl("https://evil.example/room/1"))
+        assertNull(routeForActionUrl("http://localhost/billing"))
+        assertNull(routeForActionUrl("/room/"))
+        assertNull(routeForActionUrl("/sessions/"))
     }
 }

@@ -35,13 +35,15 @@ class IdeaActionsTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private class TestRoomRepository : RoomRepository {
+        var closed = false
         override suspend fun listRooms(): List<Room> = emptyList()
         override suspend fun createRoom(name: String): Room = throw NotImplementedError()
         override suspend fun getRoom(id: String): Room = Room(
             id = id,
             name = "Test Room",
             invitationCode = "CODE",
-            owner = UserDto(id = 1L, username = "ilyes")
+            owner = UserDto(id = 1L, username = "ilyes"),
+            closed = closed
         )
         override suspend fun renameRoom(id: String, name: String): Room = throw NotImplementedError()
         override suspend fun joinByCode(code: String): Room = throw NotImplementedError()
@@ -209,5 +211,55 @@ class IdeaActionsTest {
 
         assertEquals(1, ideaRepo.searchQueries.size)
         assertEquals("abc", ideaRepo.searchQueries[0])
+    }
+
+    @Test
+    fun slowIdeaDragAccumulatesAndRollsBackWhenRoomClosesMidDrag() = runTest {
+        val roomRepo = TestRoomRepository()
+        val ideaRepo = TestIdeaRepository()
+        val viewModel = RoomViewModel(
+            roomId = "r1",
+            roomRepository = roomRepo,
+            ideaRepository = ideaRepo,
+            categoryRepository = TestCategoryRepository(),
+            drawingRepository = TestDrawingRepository()
+        )
+        advanceUntilIdle()
+
+        // 3 slow 0.4f deltas -> 101.2, 101.2
+        repeat(3) {
+            viewModel.onIdeaDragDelta("i1", 0.4f, 0.4f)
+        }
+        val moved = (viewModel.uiState.value as RoomUiState.Ready).canvas.ideas.first { it.id == "i1" }
+        assertEquals(101.2, moved.x!!, 0.001)
+        assertEquals(101.2, moved.y!!, 0.001)
+
+        // Room closes mid-drag -> pollOnce rolls back to pre-drag position (100.0, 100.0)
+        roomRepo.closed = true
+        viewModel.pollOnce()
+        val rolledBack = (viewModel.uiState.value as RoomUiState.Ready).canvas.ideas.first { it.id == "i1" }
+        assertEquals(100.0, rolledBack.x!!, 0.001)
+        assertEquals(100.0, rolledBack.y!!, 0.001)
+    }
+
+    @Test
+    fun createCategoryDeduplicatesWhenWsEventArrivesFirst() = runTest {
+        val viewModel = RoomViewModel(
+            roomId = "r1",
+            roomRepository = TestRoomRepository(),
+            ideaRepository = TestIdeaRepository(),
+            categoryRepository = TestCategoryRepository(),
+            drawingRepository = TestDrawingRepository()
+        )
+        advanceUntilIdle()
+
+        // Simulate WS category-created arriving before HTTP response returns
+        val cat = Category(id = 2L, title = "New Cat")
+        viewModel.onRemoteEvent(com.mindspark.compose.features.whiteboard.model.RoomEvent.CategoryCreated(1L, cat))
+        viewModel.createCategory("New Cat")
+        advanceUntilIdle()
+
+        val categories = (viewModel.uiState.value as RoomUiState.Ready).canvas.categories
+        assertEquals(1, categories.count { it.id == 2L })
     }
 }

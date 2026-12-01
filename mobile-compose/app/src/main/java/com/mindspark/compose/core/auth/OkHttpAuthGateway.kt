@@ -46,7 +46,11 @@ class OkHttpAuthGateway(
         val response = client.newCall(request).execute()
         response.use { resp ->
             if (!resp.isSuccessful) {
-                throw Exception("Token refresh failed: HTTP ${resp.code}")
+                when (resp.code) {
+                    400, 401 -> throw AuthRejectedException("Token refresh rejected: HTTP ${resp.code}")
+                    in 500..599 -> throw TransientAuthException("Token refresh unavailable: HTTP ${resp.code}")
+                    else -> throw Exception("Token refresh failed: HTTP ${resp.code}")
+                }
             }
             val raw = resp.body?.string() ?: throw Exception("Empty token response")
             val parsed = json.decodeFromString<TokenResponse>(raw)

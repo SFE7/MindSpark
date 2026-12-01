@@ -2,6 +2,7 @@ package com.mindspark.compose.core.auth
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.IOException
 
 /**
  * Manages the authenticated session: proactive token refresh, single-flight
@@ -35,7 +36,9 @@ class AuthService(
         return if (remainingMs < 30_000L) {
             try {
                 refreshAccessToken(tokens.accessToken)
-            } catch (e: SessionExpired) {
+            } catch (_: IOException) {
+                tokens.accessToken
+            } catch (_: SessionExpired) {
                 null
             }
         } else {
@@ -48,7 +51,10 @@ class AuthService(
      * [failedToken], another thread already refreshed — return the new token
      * without hitting the gateway again.
      *
-     * On any gateway error: clears the store, sets [sessionExpired], throws [SessionExpired].
+     * On [IOException] (including [TransientAuthException]): preserves store and
+     * session state, rethrows [IOException].
+     * On [AuthRejectedException] or any other [Exception]: clears the store,
+     * sets [sessionExpired], throws [SessionExpired].
      */
     @Synchronized
     fun refreshAccessToken(failedToken: String?): String {
@@ -63,10 +69,33 @@ class AuthService(
             val newTokens = gateway.refresh(current.refreshToken)
             store.save(newTokens)
             newTokens.accessToken
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            throw e
+        } catch (_: Exception) {
             store.clear()
             _sessionExpired.value = true
             throw SessionExpired()
+        }
+    }
+
+    /**
+     * Unconditionally refreshes the stored tokens (e.g. after a plan change to
+     * pick up updated JWT claims). Returns true on success, false on failure.
+     * Preserves session on transient [IOException]; clears session on rejection.
+     */
+    @Synchronized
+    fun forceRefreshAccessToken(): Boolean {
+        val current = store.read() ?: return false
+        return try {
+            val newTokens = gateway.refresh(current.refreshToken)
+            store.save(newTokens)
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: Exception) {
+            store.clear()
+            _sessionExpired.value = true
+            false
         }
     }
 

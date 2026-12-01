@@ -209,4 +209,27 @@ class RoomExitTest {
         vm.stopLoops()
         vm.stopLoops()
     }
+
+    @Test
+    fun onRemoteEventSocketClosed4403And4404SetExitMessage() = runTest {
+        val vm = RoomViewModel(
+            roomId = "r1",
+            roomRepository = ExitRoomRepo(),
+            ideaRepository = EmptyIdeaRepo(),
+            categoryRepository = EmptyCatRepo(),
+            drawingRepository = EmptyDrawRepo(),
+            appScope = this,
+            votePoolRepository = EmptyPoolRepo(),
+            mediaRepository = EmptyMediaRepo(),
+            imagePreparer = DummyPreparer(),
+        )
+        advanceUntilIdle()
+
+        vm.onRemoteEvent(com.mindspark.compose.features.whiteboard.model.RoomEvent.SocketClosed(4403, "Forbidden"))
+        assertEquals("You were removed from this room", vm.exitMessage.value)
+
+        vm.exitHandled()
+        vm.onRemoteEvent(com.mindspark.compose.features.whiteboard.model.RoomEvent.SocketClosed(4404, "Not Found"))
+        assertEquals("This room was deleted", vm.exitMessage.value)
+    }
 }

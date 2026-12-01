@@ -42,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mindspark.compose.R
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -90,7 +92,7 @@ fun HomeScreen(
     var roomToDelete by remember { mutableStateOf<Room?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.refresh()
+        viewModel.onScreenEntered()
     }
 
     LaunchedEffect(navigateToRoom) {
@@ -204,7 +206,7 @@ fun HomeScreen(
 
                         if (state.rooms.isEmpty()) {
                             item(key = "empty_rooms") {
-                                EmptyView()
+                                EmptyView(message = stringResource(R.string.home_empty_rooms))
                             }
                         } else {
                             itemsIndexed(
@@ -334,7 +336,7 @@ private fun CreateRoomCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Create Room",
+                    text = stringResource(R.string.home_create_room),
                     fontFamily = MsFonts.Body,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -379,7 +381,7 @@ private fun JoinRoomCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Join Room",
+                    text = stringResource(R.string.home_join_room),
                     fontFamily = MsFonts.Body,
                     fontWeight = FontWeight.SemiBold
                 )

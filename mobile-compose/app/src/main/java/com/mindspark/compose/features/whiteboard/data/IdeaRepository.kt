@@ -1,6 +1,7 @@
 package com.mindspark.compose.features.whiteboard.data
 
 import com.mindspark.compose.features.whiteboard.model.Idea
+import retrofit2.HttpException
 
 interface IdeaRepository {
     suspend fun list(
@@ -33,7 +34,8 @@ class NetworkIdeaRepository(private val api: IdeaApi) : IdeaRepository {
         api.update(id, payload)
 
     override suspend fun delete(id: String) {
-        api.delete(id)
+        val res = api.delete(id)
+        if (!res.isSuccessful) throw HttpException(res)
     }
 
     override suspend fun vote(id: String): Idea = api.vote(id)

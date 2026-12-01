@@ -40,4 +40,20 @@ class NotificationsSheetTest {
         rule.onNodeWithText("Notifications").assertIsDisplayed()
         rule.onNodeWithText("You're all caught up!").assertIsDisplayed()
     }
+
+    @Test
+    fun notificationsSheet_errorWithEmptyItemsShowsErrorInsteadOfCaughtUp() {
+        rule.setContent {
+            MindSparkTheme {
+                NotificationsSheetContent(
+                    state = NotificationsUiState(error = "Connection error"),
+                    onMarkAllRead = {},
+                    onItemClick = {},
+                    onDelete = {}
+                )
+            }
+        }
+        rule.onNodeWithText("Connection error").assertIsDisplayed()
+        rule.onNodeWithText("You're all caught up!").assertDoesNotExist()
+    }
 }

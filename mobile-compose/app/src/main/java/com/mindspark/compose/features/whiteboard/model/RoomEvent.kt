@@ -206,7 +206,10 @@ fun parseRoomEvent(text: String): RoomEvent? {
                 RoomEvent.VotePoolUpdated(poolId, status)
             }
             "IDEA_ATTACHMENT_ADDED", "idea-attachment-added",
-            "IDEA_ATTACHMENT_REMOVED", "idea-attachment-removed" -> RoomEvent.MediaChanged
+            "IDEA_ATTACHMENT_REMOVED", "idea-attachment-removed",
+            "CANVAS_IMAGE_ADDED", "canvas-image-added",
+            "CANVAS_IMAGE_UPDATED", "canvas-image-updated",
+            "CANVAS_IMAGE_DELETED", "canvas-image-deleted" -> RoomEvent.MediaChanged
             else -> null
         }
     } catch (_: Exception) {

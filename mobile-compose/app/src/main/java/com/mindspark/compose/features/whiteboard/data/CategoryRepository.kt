@@ -1,6 +1,7 @@
 package com.mindspark.compose.features.whiteboard.data
 
 import com.mindspark.compose.features.whiteboard.model.Category
+import retrofit2.HttpException
 
 interface CategoryRepository {
     suspend fun list(roomId: String): List<Category>
@@ -20,6 +21,7 @@ class NetworkCategoryRepository(private val api: CategoryApi) : CategoryReposito
         api.rename(id, CategoryTitleRequest(title))
 
     override suspend fun delete(id: Long) {
-        api.delete(id)
+        val res = api.delete(id)
+        if (!res.isSuccessful) throw HttpException(res)
     }
 }

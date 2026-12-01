@@ -7,6 +7,7 @@ class SessionReset(
     private val resetBilling: () -> Unit,
     private val clearPendingCheckout: () -> Unit,
     private val clearImageCache: () -> Unit,
+    private val clearWhiteboardPrefs: () -> Unit = {},
 ) {
     private var wasSignedOut = false
 
@@ -15,6 +16,7 @@ class SessionReset(
         resetBilling()
         clearPendingCheckout()
         clearImageCache()
+        clearWhiteboardPrefs()
     }
 
     fun onAuthState(state: AuthUiState) {

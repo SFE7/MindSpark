@@ -2,22 +2,6 @@ package com.mindspark.compose
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,12 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -64,11 +47,8 @@ fun MindSparkApp() {
                 repository = app.container.billingRepository,
                 pendingStore = app.container.pendingCheckoutStore,
                 refreshToken = {
-                    try {
-                        app.container.authService.refreshAccessToken(null)
-                        true
-                    } catch (_: Exception) {
-                        false
+                    withContext(Dispatchers.IO) {
+                        app.container.authService.forceRefreshAccessToken()
                     }
                 }
             )
@@ -78,7 +58,12 @@ fun MindSparkApp() {
                 resetNotifications = { notificationsViewModel.reset() },
                 resetBilling = { billingViewModel.reset() },
                 clearPendingCheckout = { app.container.pendingCheckoutStore.clear() },
-                clearImageCache = { app.container.imageCache.clear() }
+                clearImageCache = { app.container.imageCache.clear() },
+                clearWhiteboardPrefs = {
+                    app.container.appScope.launch {
+                        app.container.whiteboardPrefsStore.clear()
+                    }
+                }
             )
         }
         val notifState by notificationsViewModel.uiState.collectAsState()
@@ -123,7 +108,9 @@ fun MindSparkApp() {
             notificationsViewModel.navigated()
         }
 
-        val username = (authState as? AuthUiState.SignedIn)?.user?.username
+        val signedInUser = (authState as? AuthUiState.SignedIn)?.user
+        val username = signedInUser?.username
+        val currentUserId = signedInUser?.id
 
         val updatePasswordLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult()
@@ -202,7 +189,8 @@ fun MindSparkApp() {
                                 popUpTo(Routes.HOME)
                                 launchSingleTop = true
                             }
-                        }
+                        },
+                        currentUserId = currentUserId
                     )
                 }
                 composable(Routes.SESSIONS) {
@@ -213,10 +201,10 @@ fun MindSparkApp() {
                     )
                     SessionsScreen(
                         viewModel = sessionsVm,
-                        onOpenReport = { id -> navController.navigate("session-detail/$id") }
+                        onOpenReport = { id -> navController.navigate(Routes.sessionDetail(id)) }
                     )
                 }
-                composable("session-detail/{id}") { entry ->
+                composable(Routes.SESSION_DETAIL) { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()
                     val detailVm: com.mindspark.compose.features.sessions.ui.SessionDetailViewModel = viewModel(
                         key = "session-$id",
@@ -247,7 +235,8 @@ fun MindSparkApp() {
                         },
                         onOpenSession = { sessionId ->
                             navController.navigate(Routes.sessionDetail(sessionId))
-                        }
+                        },
+                        currentUserId = currentUserId
                     )
                 }
             }

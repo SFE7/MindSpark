@@ -48,10 +48,10 @@ interface RoomApi {
     suspend fun openRoom(@Path("id") id: String): Room
 
     @DELETE("api/rooms/{id}/leave")
-    suspend fun leaveRoom(@Path("id") id: String): Room
+    suspend fun leaveRoom(@Path("id") id: String): Response<Unit>
 
     @DELETE("api/rooms/{id}/members/{memberId}")
-    suspend fun removeMember(@Path("id") id: String, @Path("memberId") memberId: Long): Room
+    suspend fun removeMember(@Path("id") id: String, @Path("memberId") memberId: Long): Response<Unit>
 
     @DELETE("api/rooms/{id}")
     suspend fun deleteRoom(@Path("id") id: String): Response<Unit>

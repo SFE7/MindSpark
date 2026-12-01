@@ -56,39 +56,5 @@ fun ObjectLockOverlay(
                 }
             }
         }
-
-        // Floating badges for idea cards
-        ideas.forEachIndexed { index, idea ->
-            val lock = locks["card:${idea.id}"]
-            if (lock != null && (selfUserId == 0L || lock.userId != selfUserId)) {
-                key("card-lock-${idea.id}") {
-                    val center = if (idea.x != null && idea.y != null) {
-                        Offset(idea.x.toFloat(), idea.y.toFloat())
-                    } else {
-                        defaultIdeaCentre(index)
-                    }
-                    val topLeft = ideaTopLeft(center.x, center.y)
-                    val displayUser = lock.userName.ifBlank { "User #${lock.userId}" }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        shadowElevation = 3.dp,
-                        modifier = Modifier
-                            .offset(
-                                x = topLeft.x.coerceAtLeast(0f).dp,
-                                y = (topLeft.y - 24f).coerceAtLeast(0f).dp
-                            )
-                    ) {
-                        Text(
-                            text = "Moved by $displayUser",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
     }
 }

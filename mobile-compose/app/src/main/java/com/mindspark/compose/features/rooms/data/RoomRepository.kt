@@ -1,6 +1,7 @@
 package com.mindspark.compose.features.rooms.data
 
 import com.mindspark.compose.features.rooms.model.Room
+import retrofit2.HttpException
 
 interface RoomRepository {
     suspend fun listRooms(): List<Room>
@@ -27,9 +28,18 @@ class NetworkRoomRepository(private val api: RoomApi) : RoomRepository {
     override suspend fun renameRoom(id: String, name: String): Room = api.renameRoom(id, RenameRoomRequest(name))
     override suspend fun closeRoom(id: String): Room = api.closeRoom(id)
     override suspend fun openRoom(id: String): Room = api.openRoom(id)
-    override suspend fun leaveRoom(id: String) { api.leaveRoom(id) }
-    override suspend fun removeMember(roomId: String, memberId: Long) { api.removeMember(roomId, memberId) }
-    override suspend fun deleteRoom(id: String) { api.deleteRoom(id) }
+    override suspend fun leaveRoom(id: String) {
+        val res = api.leaveRoom(id)
+        if (!res.isSuccessful) throw HttpException(res)
+    }
+    override suspend fun removeMember(roomId: String, memberId: Long) {
+        val res = api.removeMember(roomId, memberId)
+        if (!res.isSuccessful) throw HttpException(res)
+    }
+    override suspend fun deleteRoom(id: String) {
+        val res = api.deleteRoom(id)
+        if (!res.isSuccessful) throw HttpException(res)
+    }
     override suspend fun sendHeartbeat(roomId: String, clientId: String) { api.sendHeartbeat(roomId, PresenceRequest(clientId)) }
     override suspend fun sendLeave(roomId: String, clientId: String) { api.sendLeave(roomId, PresenceRequest(clientId)) }
 }

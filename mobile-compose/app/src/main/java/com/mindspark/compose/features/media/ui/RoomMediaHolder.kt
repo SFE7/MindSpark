@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import kotlin.math.roundToInt
 
 class RoomMediaHolder(
     private val roomId: String,
@@ -278,6 +279,21 @@ class RoomMediaHolder(
         _bundle.value = _bundle.value.copy(canvasImages = updated)
     }
 
+    fun onImageDragDelta(id: String, dx: Float, dy: Float) {
+        if (!canEditProvider()) return
+        val current = _bundle.value.canvasImages.find { it.id == id } ?: return
+        if (activeGestureImageId != id) {
+            activeGestureImageId = id
+            preGestureSnapshot[id] = current
+        }
+        val maxX = (1000.0 - current.width).coerceAtLeast(0.0)
+        val maxY = (500.0 - current.height).coerceAtLeast(0.0)
+        val nx = (current.x + dx.toDouble()).coerceIn(0.0, maxX)
+        val ny = (current.y + dy.toDouble()).coerceIn(0.0, maxY)
+        val updated = _bundle.value.canvasImages.map { if (it.id == id) it.copy(x = nx, y = ny) else it }
+        _bundle.value = _bundle.value.copy(canvasImages = updated)
+    }
+
     fun onImageResize(id: String, width: Int, height: Int) {
         if (!canEditProvider()) return
         val current = _bundle.value.canvasImages.find { it.id == id } ?: return
@@ -291,11 +307,28 @@ class RoomMediaHolder(
         _bundle.value = _bundle.value.copy(canvasImages = updated)
     }
 
+    fun onImageResizeDelta(id: String, dw: Float, dh: Float) {
+        if (!canEditProvider()) return
+        val current = _bundle.value.canvasImages.find { it.id == id } ?: return
+        if (activeGestureImageId != id) {
+            activeGestureImageId = id
+            preGestureSnapshot[id] = current
+        }
+        val nw = (current.width + dw.toDouble()).coerceIn(60.0, 1200.0)
+        val nh = (current.height + dh.toDouble()).coerceIn(60.0, 1200.0)
+        val updated = _bundle.value.canvasImages.map { if (it.id == id) it.copy(width = nw, height = nh) else it }
+        _bundle.value = _bundle.value.copy(canvasImages = updated)
+    }
+
     fun discardImageGesture(id: String) {
         if (activeGestureImageId == id) activeGestureImageId = null
         val snapshot = preGestureSnapshot.remove(id) ?: return
         val updated = _bundle.value.canvasImages.map { if (it.id == id) snapshot else it }
         _bundle.value = _bundle.value.copy(canvasImages = updated)
+    }
+
+    fun discardActiveGestures() {
+        activeGestureImageId?.let { discardImageGesture(it) }
     }
 
     fun onImageDrop(id: String) {
@@ -310,17 +343,21 @@ class RoomMediaHolder(
         if (snapshot != null) {
             positionGuard.trackConfirmedPosition(key, snapshot.x, snapshot.y)
         }
-        val seq = positionGuard.registerDrop(key, target.x, target.y)
+        val finalX = target.x.roundToInt()
+        val finalY = target.y.roundToInt()
+        val finalW = target.width.roundToInt()
+        val finalH = target.height.roundToInt()
+        val seq = positionGuard.registerDrop(key, finalX.toDouble(), finalY.toDouble())
 
         scope.launch {
             try {
                 val saved = repo.updateCanvasImage(
                     roomId = roomId,
                     imageId = id,
-                    x = target.x.toInt(),
-                    y = target.y.toInt(),
-                    width = target.width.toInt(),
-                    height = target.height.toInt(),
+                    x = finalX,
+                    y = finalY,
+                    width = finalW,
+                    height = finalH,
                     zIndex = target.zIndex,
                 )
                 positionGuard.onSaveSuccess(key, seq, saved.x, saved.y)

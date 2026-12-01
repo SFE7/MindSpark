@@ -1,6 +1,7 @@
 package com.mindspark.compose.features.whiteboard.data
 
 import com.mindspark.compose.features.whiteboard.model.CommentItem
+import retrofit2.HttpException
 
 interface CommentRepository {
     suspend fun list(ideaId: String): List<CommentItem>
@@ -24,6 +25,7 @@ class NetworkCommentRepository(private val api: CommentApi) : CommentRepository 
         api.edit(id, EditCommentRequest(content = text))
 
     override suspend fun delete(id: String) {
-        api.delete(id)
+        val res = api.delete(id)
+        if (!res.isSuccessful) throw HttpException(res)
     }
 }

@@ -51,6 +51,8 @@ fun CanvasImageLayer(
     onDrop: (String) -> Unit,
     onDiscard: (String) -> Unit,
     onDelete: (CanvasImage) -> Unit,
+    onDragDelta: ((String, Float, Float) -> Unit)? = null,
+    onResizeDelta: ((String, Float, Float) -> Unit)? = null,
 ) {
     val density = LocalDensity.current.density
     val currentCanEdit by rememberUpdatedState(canEdit)
@@ -60,7 +62,9 @@ fun CanvasImageLayer(
     ordered.forEach { img ->
         key(img.id) {
             val currentImg by rememberUpdatedState(img)
-            val isSelected = selectedId == img.id && currentCanEdit
+            val isSelected = selectedId == img.id &&
+                currentCanEdit &&
+                (currentTool == CanvasTool.Hand || currentTool == CanvasTool.Select)
             val canDrag = currentCanEdit && (currentTool == CanvasTool.Hand || currentTool == CanvasTool.Select)
             val canTap = currentCanEdit && (
                 currentTool == CanvasTool.Hand ||
@@ -96,13 +100,17 @@ fun CanvasImageLayer(
                                 return@detectDragGestures
                             }
                             val worldDelta = localDeltaToWorld(dragAmount, density)
-                            val (nx, ny) = CanvasImageMath.clampImagePosition(
-                                (currentImg.x + worldDelta.x).toFloat(),
-                                (currentImg.y + worldDelta.y).toFloat(),
-                                currentImg.width.toInt(),
-                                currentImg.height.toInt(),
-                            )
-                            onDrag(currentImg.id, nx, ny)
+                            if (onDragDelta != null) {
+                                onDragDelta(currentImg.id, worldDelta.x, worldDelta.y)
+                            } else {
+                                val (nx, ny) = CanvasImageMath.clampImagePosition(
+                                    (currentImg.x + worldDelta.x).toFloat(),
+                                    (currentImg.y + worldDelta.y).toFloat(),
+                                    currentImg.width.toInt(),
+                                    currentImg.height.toInt(),
+                                )
+                                onDrag(currentImg.id, nx, ny)
+                            }
                         },
                         onDragEnd = {
                             if (currentCanEdit) onDrop(currentImg.id) else onDiscard(currentImg.id)
@@ -177,13 +185,17 @@ fun CanvasImageLayer(
                                             return@detectDragGestures
                                         }
                                         val worldDelta = localDeltaToWorld(dragAmount, density)
-                                        val (nw, nh) = CanvasImageMath.resizeImage(
-                                            currentImg.width.toInt(),
-                                            currentImg.height.toInt(),
-                                            worldDelta.x,
-                                            worldDelta.y,
-                                        )
-                                        onResize(currentImg.id, nw, nh)
+                                        if (onResizeDelta != null) {
+                                            onResizeDelta(currentImg.id, worldDelta.x, worldDelta.y)
+                                        } else {
+                                            val (nw, nh) = CanvasImageMath.resizeImage(
+                                                currentImg.width.toInt(),
+                                                currentImg.height.toInt(),
+                                                worldDelta.x,
+                                                worldDelta.y,
+                                            )
+                                            onResize(currentImg.id, nw, nh)
+                                        }
                                     },
                                     onDragEnd = {
                                         if (currentCanEdit) onDrop(currentImg.id) else onDiscard(currentImg.id)

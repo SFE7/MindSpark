@@ -35,12 +35,24 @@ class HomeViewModel(private val repository: RoomRepository) : ViewModel() {
     private val _navigateToRoom = MutableStateFlow<String?>(null)
     val navigateToRoom: StateFlow<String?> = _navigateToRoom.asStateFlow()
 
+    private var skipNextEnterRefresh = true
+
     init {
         refresh()
     }
 
+    fun onScreenEntered() {
+        if (skipNextEnterRefresh) {
+            skipNextEnterRefresh = false
+            return
+        }
+        refresh()
+    }
+
     fun refresh() {
-        _uiState.value = HomeUiState.Loading
+        if (_uiState.value !is HomeUiState.Success) {
+            _uiState.value = HomeUiState.Loading
+        }
         viewModelScope.launch {
             try {
                 val rooms = repository.listRooms()

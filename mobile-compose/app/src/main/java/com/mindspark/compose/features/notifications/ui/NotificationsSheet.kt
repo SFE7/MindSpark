@@ -29,6 +29,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.mindspark.compose.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.mindspark.compose.features.notifications.logic.timeAgo
@@ -78,7 +80,7 @@ fun NotificationsSheetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Notifications",
+                text = stringResource(R.string.notifications_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MsColors.Text
             )
@@ -105,6 +107,20 @@ fun NotificationsSheetContent(
                     CircularProgressIndicator(color = MsColors.Primary)
                 }
             }
+            state.error != null && state.items.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = state.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MsColors.Error
+                    )
+                }
+            }
             state.items.isEmpty() -> {
                 Column(
                     modifier = Modifier
@@ -115,7 +131,7 @@ fun NotificationsSheetContent(
                     Text(text = "✨", style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "You're all caught up!",
+                        text = stringResource(R.string.notifications_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MsColors.TextMuted
                     )

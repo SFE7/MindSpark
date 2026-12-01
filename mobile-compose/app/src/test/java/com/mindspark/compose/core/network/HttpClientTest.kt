@@ -1,6 +1,7 @@
 package com.mindspark.compose.core.network
 
 import com.mindspark.compose.core.auth.AuthGateway
+import com.mindspark.compose.core.auth.AuthRejectedException
 import com.mindspark.compose.core.auth.AuthService
 import com.mindspark.compose.core.auth.AuthTokens
 import com.mindspark.compose.core.auth.InMemoryTokenStore
@@ -110,8 +111,8 @@ class HttpClientTest {
     }
 
     @Test
-    fun rf1_refreshFailureSurfaces401AndSetsSessionExpired() {
-        gateway.failRefresh = true
+    fun rf1_refreshRejectionSurfaces401AndSetsSessionExpired() {
+        gateway.rejectRefresh = true
         authService.saveLogin(AuthTokens("a1", "r1", "i1", Long.MAX_VALUE))
         server.enqueue(MockResponse().setResponseCode(401))
 
@@ -121,6 +122,21 @@ class HttpClientTest {
         }
 
         assertTrue(authService.sessionExpired.value)
+    }
+
+    @Test
+    fun rf1_refreshIOExceptionPropagatesWithoutExpiringSession() {
+        gateway.failRefresh = true
+        authService.saveLogin(AuthTokens("a1", "r1", "i1", Long.MAX_VALUE))
+        server.enqueue(MockResponse().setResponseCode(401))
+
+        val req = Request.Builder().url(server.url("/test")).build()
+        assertThrows(IOException::class.java) {
+            client.newCall(req).execute().use { }
+        }
+
+        assertFalse(authService.sessionExpired.value)
+        assertEquals("a1", store.read()?.accessToken)
     }
 
     @Test
@@ -147,9 +163,11 @@ class HttpClientTest {
     private class TestAuthGateway : AuthGateway {
         var refreshCalls = 0
         var failRefresh = false
+        var rejectRefresh = false
 
         override fun refresh(refreshToken: String): AuthTokens {
             refreshCalls++
+            if (rejectRefresh) throw AuthRejectedException("invalid_grant")
             if (failRefresh) throw IOException("Refresh network failed")
             return AuthTokens("a2", "r2", "i2", Long.MAX_VALUE)
         }

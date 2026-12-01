@@ -9,10 +9,14 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -32,7 +36,7 @@ class AuthViewModelTest {
         store = InMemoryTokenStore()
         authService = AuthService(gateway, store)
         fakeUserApi = FakeUserApi()
-        viewModel = AuthViewModel(authService, fakeUserApi)
+        viewModel = AuthViewModel(authService, fakeUserApi, ioDispatcher = testDispatcher)
     }
 
     @After
@@ -58,7 +62,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value is AuthUiState.SignedIn)
 
-        gateway.failRefresh = true
+        gateway.rejectRefresh = true
         try {
             authService.refreshAccessToken("a1")
         } catch (_: SessionExpired) {}
@@ -70,7 +74,7 @@ class AuthViewModelTest {
     @Test
     fun startupWithStoredSessionSyncsUser() = runTest(testDispatcher) {
         store.save(tokens("stored_tok"))
-        val restoredVm = AuthViewModel(authService, fakeUserApi)
+        val restoredVm = AuthViewModel(authService, fakeUserApi, ioDispatcher = testDispatcher)
         advanceUntilIdle()
 
         assertEquals(1, fakeUserApi.syncCalls)
@@ -80,13 +84,37 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun startupSyncFailureGoesToSignedOut() = runTest(testDispatcher) {
+    fun startupSyncIOExceptionShowsRetryableErrorAndRetryRestoreRecovers() = runTest(testDispatcher) {
         store.save(tokens("stored_tok"))
         fakeUserApi.failSync = true
-        val restoredVm = AuthViewModel(authService, fakeUserApi)
+        val restoredVm = AuthViewModel(authService, fakeUserApi, ioDispatcher = testDispatcher)
         advanceUntilIdle()
 
         assertEquals(1, fakeUserApi.syncCalls)
+        val errState = restoredVm.uiState.value as AuthUiState.Error
+        assertTrue(errState.showRetry)
+        assertEquals("stored_tok", store.read()?.accessToken)
+
+        fakeUserApi.failSync = false
+        restoredVm.retryRestore()
+        advanceUntilIdle()
+        assertTrue(restoredVm.uiState.value is AuthUiState.SignedIn)
+    }
+
+    @Test
+    fun startupSync503ShowsRetryableErrorAnd401GoesSignedOut() = runTest(testDispatcher) {
+        store.save(tokens("stored_tok"))
+        fakeUserApi.httpErrorCode = 503
+        val restoredVm = AuthViewModel(authService, fakeUserApi, ioDispatcher = testDispatcher)
+        advanceUntilIdle()
+
+        val errState = restoredVm.uiState.value as AuthUiState.Error
+        assertTrue(errState.showRetry)
+        assertTrue(errState.message.contains("503"))
+
+        fakeUserApi.httpErrorCode = 401
+        restoredVm.retryRestore()
+        advanceUntilIdle()
         assertEquals(AuthUiState.SignedOut, restoredVm.uiState.value)
     }
 
@@ -107,9 +135,13 @@ class AuthViewModelTest {
     class FakeUserApi : UserApi {
         var syncCalls = 0
         var failSync = false
+        var httpErrorCode: Int? = null
 
         override suspend fun sync(): UserDto {
             syncCalls++
+            httpErrorCode?.let { code ->
+                throw HttpException(Response.error<UserDto>(code, "{}".toResponseBody("application/json".toMediaType())))
+            }
             if (failSync) throw IOException("Sync error")
             return UserDto(id = 1L, username = "ilyes", email = "a@b.tn")
         }

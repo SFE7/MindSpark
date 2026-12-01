@@ -1,11 +1,15 @@
 package com.mindspark.compose
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
 import com.mindspark.compose.core.auth.AuthGateway
 import com.mindspark.compose.core.auth.AuthService
+import com.mindspark.compose.core.auth.DataStoreTokenStore
+import com.mindspark.compose.core.auth.KeystoreTokenCipher
 import com.mindspark.compose.core.auth.LoginLauncher
 import com.mindspark.compose.core.auth.OkHttpAuthGateway
-import com.mindspark.compose.core.auth.SharedPrefsTokenStore
 import com.mindspark.compose.core.auth.TokenStore
 import com.mindspark.compose.core.config.EnvConfig
 import com.mindspark.compose.core.network.OkHttpWsConnector
@@ -40,9 +44,14 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
 
+private val Context.authDataStore: DataStore<Preferences> by preferencesDataStore("mindspark_auth")
+private val Context.pendingCheckoutDataStore: DataStore<Preferences> by preferencesDataStore("mindspark_pending_checkout")
+private val Context.whiteboardPrefsDataStore: DataStore<Preferences> by preferencesDataStore("mindspark_whiteboard_prefs")
+
 class AppContainer(context: Context) {
     val env: EnvConfig = EnvConfig(BuildConfig.HOST_IP)
-    val tokenStore: TokenStore = SharedPrefsTokenStore(context)
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val tokenStore: TokenStore = DataStoreTokenStore(context.authDataStore, KeystoreTokenCipher(), appScope)
     val authGateway: AuthGateway = OkHttpAuthGateway(env, OkHttpClient())
     val authService: AuthService = AuthService(authGateway, tokenStore)
     val okHttp: OkHttpClient = buildOkHttp(authService)
@@ -55,7 +64,6 @@ class AppContainer(context: Context) {
             .writeTimeout(40, TimeUnit.SECONDS)
             .build()
     )
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val userApi: UserApi = retrofit.create(UserApi::class.java)
     val roomApi: RoomApi = retrofit.create(RoomApi::class.java)
     val roomRepository: RoomRepository = NetworkRoomRepository(roomApi)
@@ -84,7 +92,9 @@ class AppContainer(context: Context) {
     val billingRepository: com.mindspark.compose.features.billing.data.BillingRepository =
         com.mindspark.compose.features.billing.data.BillingRepository(billingApi, env)
     val pendingCheckoutStore: com.mindspark.compose.features.billing.data.PendingCheckoutStore =
-        com.mindspark.compose.features.billing.data.SharedPrefsPendingCheckoutStore(context)
+        com.mindspark.compose.features.billing.data.DataStorePendingCheckoutStore(context.pendingCheckoutDataStore, appScope)
+    val whiteboardPrefsStore: com.mindspark.compose.features.whiteboard.data.WhiteboardPrefsStore =
+        com.mindspark.compose.features.whiteboard.data.DataStoreWhiteboardPrefsStore(context.whiteboardPrefsDataStore)
     val mediaApi: com.mindspark.compose.features.media.data.MediaApi =
         retrofitMedia.create(com.mindspark.compose.features.media.data.MediaApi::class.java)
     val roomMediaApi: com.mindspark.compose.features.media.data.RoomMediaApi =
