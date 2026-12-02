@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(MsColors.Bg.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(MsColors.Bg.toArgb())
+            navigationBarStyle = SystemBarStyle.dark(MsColors.Bg.toArgb()),
         )
         setContent {
             MindSparkApp()

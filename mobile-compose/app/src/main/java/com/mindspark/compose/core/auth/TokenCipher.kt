@@ -5,6 +5,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.KeyStoreException
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -47,6 +49,10 @@ class KeystoreTokenCipher(
         } catch (_: GeneralSecurityException) {
             null
         } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: KeyStoreException) {
+            null
+        } catch (_: ProviderException) {
             null
         }
     }
