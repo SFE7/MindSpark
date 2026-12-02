@@ -17,6 +17,14 @@ class JoinCodeTest {
     }
 
     @Test
+    fun sanitizeJoinCode_handlesWhitespaceSpecialCharsMixedCaseAndLengthLimits() {
+        assertEquals("ABC123", sanitizeJoinCode("  a  b  c 1 2 3  "))
+        assertEquals("ABC123", sanitizeJoinCode("@#%A%^B&*(C)123"))
+        assertEquals("XYZ789", sanitizeJoinCode("xYz789"))
+        assertEquals("123456", sanitizeJoinCode("123456789"))
+    }
+
+    @Test
     fun isCompleteJoinCode_requiresLength6() {
         assertTrue(isCompleteJoinCode("AB12CD"))
         assertFalse(isCompleteJoinCode("AB12C"))

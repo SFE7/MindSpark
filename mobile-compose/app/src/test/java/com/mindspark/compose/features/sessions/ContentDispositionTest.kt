@@ -9,6 +9,9 @@ class ContentDispositionTest {
     fun `extracts RFC 5987 UTF-8 filename`() {
         val header = "attachment; filename*=UTF-8''caf%C3%A9.md"
         assertEquals("café.md", filenameFromContentDisposition(header, "fallback.md"))
+
+        val spacesHeader = "attachment; filename*=UTF-8''report%202026.pdf"
+        assertEquals("report 2026.pdf", filenameFromContentDisposition(spacesHeader, "fallback.pdf"))
     }
 
     @Test
@@ -25,6 +28,7 @@ class ContentDispositionTest {
     @Test
     fun `sanitizeFilename strips path traversal and illegal chars`() {
         assertEquals("evil.md", sanitizeFilename("../../x/evil?.md", "export"))
+        assertEquals("illegalname.txt", sanitizeFilename("illegal:name*<>.txt", "export"))
     }
 
     @Test
@@ -39,5 +43,6 @@ class ContentDispositionTest {
         val longName = "a".repeat(150)
         val result = sanitizeFilename(longName, "export")
         assertEquals(100, result.length)
+        assertEquals("a".repeat(100), result)
     }
 }
