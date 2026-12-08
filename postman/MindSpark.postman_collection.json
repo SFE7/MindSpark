@@ -323,7 +323,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{userToken}}"
+                "value": "Bearer {{adminToken}}"
               },
               {
                 "key": "Content-Type",
@@ -396,7 +396,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{userToken}}"
+                "value": "Bearer {{adminToken}}"
               },
               {
                 "key": "Accept",
@@ -1235,7 +1235,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{userToken}}"
+                "value": "Bearer {{adminToken}}"
               },
               {
                 "key": "Accept",
@@ -1999,7 +1999,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{userToken}}"
+                "value": "Bearer {{adminToken}}"
               },
               {
                 "key": "Accept",

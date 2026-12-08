@@ -23,10 +23,14 @@ try {
         '--reporters',
         'cli'
     )
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     & npx @newmanArgs
     $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousErrorActionPreference
 }
 finally {
+    $ErrorActionPreference = $previousErrorActionPreference
     Pop-Location
 }
 
