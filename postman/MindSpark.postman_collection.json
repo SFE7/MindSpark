@@ -1,0 +1,2044 @@
+{
+  "info": {
+    "_postman_id": "c3539a45-4ee3-4f34-b525-9f4e3bfbb16a",
+    "name": "MindSpark - Evaluation Matrix",
+    "description": "Local Docker demo for the 13 evaluation criteria. Every request runs the shared status/response-shape pm.test assertions; request-specific scripts verify token claims, saved identifiers, service registration, and the asynchronous Kafka notification.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(function () {",
+          "  const mode = pm.variables.get('assertMode');",
+          "  if (mode === 'circuit') {",
+          "    const accepted = String(pm.variables.get('expectedStatus') || '200,503').split(',').map(value => Number(value.trim()));",
+          "    pm.test('Circuit demo returns health or the configured fallback status', function () { pm.expect(accepted).to.include(pm.response.code); });",
+          "    pm.test('Circuit demo response has the health or fallback fields', function () {",
+          "      if (pm.response.code === 200) { pm.expect(pm.response.text()).to.include('OK'); }",
+          "      else { const body = pm.response.json(); pm.expect(body.fallback).to.eql(true); pm.expect(body.service).to.eql('ai-service'); }",
+          "    });",
+          "  } else {",
+          "    const accepted = String(pm.variables.get('expectedStatus') || '200').split(',').map(value => Number(value.trim()));",
+          "    pm.test('HTTP status matches the expected status', function () { pm.expect(accepted).to.include(pm.response.code); });",
+          "    const expectedText = pm.variables.get('expectedText');",
+          "    const expectedHeader = pm.variables.get('expectedHeader');",
+          "    const expectedKey = pm.variables.get('expectedKey');",
+          "    pm.test('Response contains the expected key field or marker', function () {",
+          "      if (expectedText) { pm.expect(pm.response.text()).to.include(expectedText); return; }",
+          "      if (expectedHeader) { pm.expect(pm.response.headers.has(expectedHeader), 'missing response header ' + expectedHeader).to.eql(true); return; }",
+          "      const body = pm.response.json();",
+          "      String(expectedKey || '').split(',').filter(Boolean).forEach(function (path) {",
+          "        const value = path.split('.').reduce(function (current, key) { return current == null ? undefined : current[key]; }, body);",
+          "        pm.expect(value, 'missing response field ' + path).not.to.eql(undefined);",
+          "      });",
+          "    });",
+          "  }",
+          "})();"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Auth",
+      "description": "Fetch local-only password-grant tokens for the postman public client. Each response stores its access token and asserts the realm_access.roles claim. These credentials are for local development only.",
+      "item": [
+        {
+          "name": "00.1 - Get superadmin token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{superadminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{superadminPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/mindspark/protocol/openid-connect/token"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "access_token"
+            },
+            {
+              "key": "storeTokenAs",
+              "value": "superadminToken"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"access_token\");",
+                  "pm.variables.set(\"storeTokenAs\", \"superadminToken\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(pm.variables.get('storeTokenAs'), data.access_token);",
+                  "let encoded = data.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (encoded.length % 4) encoded += '=';",
+                  "const claims = JSON.parse(atob(encoded));",
+                  "pm.test('access token contains the expected realm role', function () { pm.expect(claims.realm_access.roles).to.include(\"super-admin\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.2 - Get admin token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{adminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/mindspark/protocol/openid-connect/token"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "access_token"
+            },
+            {
+              "key": "storeTokenAs",
+              "value": "adminToken"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"access_token\");",
+                  "pm.variables.set(\"storeTokenAs\", \"adminToken\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(pm.variables.get('storeTokenAs'), data.access_token);",
+                  "let encoded = data.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (encoded.length % 4) encoded += '=';",
+                  "const claims = JSON.parse(atob(encoded));",
+                  "pm.test('access token contains the expected realm role', function () { pm.expect(claims.realm_access.roles).to.include(\"admin\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.3 - Get user token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "postman",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{userUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{userPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/mindspark/protocol/openid-connect/token"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "access_token"
+            },
+            {
+              "key": "storeTokenAs",
+              "value": "userToken"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"access_token\");",
+                  "pm.variables.set(\"storeTokenAs\", \"userToken\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const data = pm.response.json();",
+                  "pm.environment.set(pm.variables.get('storeTokenAs'), data.access_token);",
+                  "let encoded = data.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "while (encoded.length % 4) encoded += '=';",
+                  "const claims = JSON.parse(atob(encoded));",
+                  "pm.test('access token contains the expected realm role', function () { pm.expect(claims.realm_access.roles).to.include(\"user\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Spring REST",
+      "description": "Create a Spring Boot room using JSON, save its id/invitation code, then retrieve it.",
+      "item": [
+        {
+          "name": "01.1 - Create room (Spring JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"name\": \"MindSpark Postman demo room\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/rooms"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,invitationCode,name"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,invitationCode,name\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const room = pm.response.json();",
+                  "pm.environment.set('roomId', room.id);",
+                  "pm.environment.set('inviteCode', room.invitationCode);",
+                  "pm.test('created room has a non-empty invitation code', function () { pm.expect(room.invitationCode).to.be.a('string').and.not.empty; });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.2 - Get created room",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,name,invitationCode"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,name,invitationCode\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('returned room id matches the created room', function () { pm.expect(pm.response.json().id).to.eql(pm.environment.get('roomId')); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Non-Spring REST",
+      "description": "The Express notification service is available on port 8086. The health endpoint is public; notification listing requires a Keycloak token.",
+      "item": [
+        {
+          "name": "02.1 - Express notification health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{notificationUrl}}/api/notifications/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "service,framework,kafkaConnected,eurekaRegistered"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"service,framework,kafkaConnected,eurekaRegistered\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const body = pm.response.json();",
+                  "pm.test('health identifies the Express service', function () { pm.expect(body.framework).to.eql('express'); pm.expect(body.service).to.eql('notification-service'); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.2 - List notifications with user token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{notificationUrl}}/api/notifications"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "items,unreadCount"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"items,unreadCount\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Eureka",
+      "description": "Query the registry and verify expected applications are registered.",
+      "item": [
+        {
+          "name": "03.1 - List registered applications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{eurekaUrl}}/eureka/apps"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "applications.application"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"applications.application\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const value = pm.response.json().applications.application;",
+                  "const apps = Array.isArray(value) ? value : [value];",
+                  "const names = apps.map(function (app) { return app.name; });",
+                  "['API-GATEWAY','MINDSPARK-BACKEND','AI-SERVICE','SUBSCRIPTION-SERVICE','SESSION-SERVICE','MEDIA-SERVICE','NOTIFICATION-SERVICE'].forEach(function (name) {",
+                  "  pm.test(name + ' is registered in Eureka', function () { pm.expect(names).to.include(name); });",
+                  "});",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Config server",
+      "description": "Fetch the backend's effective default configuration from Spring Cloud Config.",
+      "item": [
+        {
+          "name": "04.1 - Fetch mindspark-backend config",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configUrl}}/mindspark-backend/default"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "name,propertySources"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"name,propertySources\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('Config server returned at least one property source', function () { pm.expect(pm.response.json().propertySources.length).to.be.above(0); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 API Gateway",
+      "description": "One public/health request through the Gateway for each routed service family. All use baseUrl, and assert the expected backend field or health text.",
+      "item": [
+        {
+          "name": "05.1 - Backend route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "status"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"status\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.2 - AI route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedText",
+              "value": "OK"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedText\", \"OK\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.3 - Subscription route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/plans/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedText",
+              "value": "OK"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedText\", \"OK\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.4 - Session route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/sessions/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedText",
+              "value": "OK"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedText\", \"OK\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.5 - Media route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/media/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedText",
+              "value": "OK"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedText\", \"OK\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.6 - Notification route",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications/health"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "framework,service"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"framework,service\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('Gateway reached Express notification service', function () { pm.expect(pm.response.json().framework).to.eql('express'); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Circuit Breaker",
+      "description": "For a failure demonstration, run scripts/stop-ai-service-demo.ps1 -Action Stop, then run this folder in Postman. Six AI health calls should receive the configured 503 fallback, and the actuator request should show breaker state. Run scripts/stop-ai-service-demo.ps1 -Action Start afterwards. With AI running, health calls return 200.",
+      "item": [
+        {
+          "name": "06.1 - AI health/fallback sample 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.2 - AI health/fallback sample 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.3 - AI health/fallback sample 3",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.4 - AI health/fallback sample 4",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.5 - AI health/fallback sample 5",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.6 - AI health/fallback sample 6",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ai/health"
+          },
+          "variable": [
+            {
+              "key": "assertMode",
+              "value": "circuit"
+            },
+            {
+              "key": "expectedStatus",
+              "value": "200,503"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"assertMode\", \"circuit\");",
+                  "pm.variables.set(\"expectedStatus\", \"200,503\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.7 - Read Gateway circuit breaker states",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/actuator/circuitbreakers"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "circuitBreakers"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"circuitBreakers\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Synchronous communication",
+      "description": "Session service reads authoritative room export data from the backend using RestClient.",
+      "item": [
+        {
+          "name": "07.1 - Export live room through session service",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "text/markdown"
+              }
+            ],
+            "url": "{{sessionUrl}}/api/sessions/rooms/{{roomId}}/export?format=md"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedHeader",
+              "value": "Content-Type"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedHeader\", \"Content-Type\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Kafka asynchronous communication",
+      "description": "Create a room as admin, join as user, close it as admin, then poll Express notifications. The last request retries up to 10 times for the asynchronous Kafka consumer.",
+      "item": [
+        {
+          "name": "08.1 - Create room for Kafka event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"name\": \"MindSpark Kafka notification demo\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/rooms"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,invitationCode"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,invitationCode\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const room = pm.response.json();",
+                  "pm.environment.set('asyncRoomId', room.id);",
+                  "pm.environment.set('asyncInviteCode', room.invitationCode);",
+                  "pm.environment.set('asyncPollAttempts', '0');",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.2 - Join room as user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"invitationCode\": \"{{asyncInviteCode}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/rooms/join"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,memberCount"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,memberCount\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('joining user was added as a room member', function () { pm.expect(pm.response.json().member).to.eql(true); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.3 - Close room (produces Kafka event)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{asyncRoomId}}/close"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,closed"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,closed\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('room is closed before notification polling', function () { pm.expect(pm.response.json().closed).to.eql(true); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.4 - Poll for room-closed notification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{notificationUrl}}/api/notifications"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "items,unreadCount"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"items,unreadCount\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const body = pm.response.json();",
+                  "const roomId = pm.environment.get('asyncRoomId');",
+                  "const found = (body.items || []).some(function (item) { return item.eventType === 'ROOM_CLOSED' && item.metadata && item.metadata.roomId === roomId; });",
+                  "if (found) {",
+                  "  pm.environment.set('asyncNotificationFound', 'true');",
+                  "  pm.environment.unset('asyncPollAttempts');",
+                  "  pm.test('Kafka room-closed event reached the user notification list', function () { pm.expect(found).to.eql(true); });",
+                  "} else {",
+                  "  const attempts = Number(pm.environment.get('asyncPollAttempts') || '0') + 1;",
+                  "  pm.environment.set('asyncPollAttempts', String(attempts));",
+                  "  if (attempts < 10) { pm.execution.setNextRequest('08.4 - Poll for room-closed notification'); }",
+                  "  else { pm.test('Kafka room-closed notification arrived within 10 polls', function () { pm.expect(found).to.eql(true); }); }",
+                  "}",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 External REST service",
+      "description": "Creates a checkout using the Polar sandbox REST API. Polar credentials and product IDs are read by subscription-service from environment keys; no credential values are stored in this Postman environment.",
+      "item": [
+        {
+          "name": "09.1 - Create Polar sandbox checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superadminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"planCode\": \"PREMIUM\",\r\n  \"returnOrigin\": \"http://localhost:4200\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{subscriptionUrl}}/api/subscriptions/checkout"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "mode,provider,checkoutId,checkoutUrl"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"mode,provider,checkoutId,checkoutUrl\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const body = pm.response.json();",
+                  "pm.test('checkout was created by Polar sandbox', function () { pm.expect(body.mode).to.eql('POLAR_SANDBOX'); pm.expect(body.provider).to.eql('POLAR'); pm.expect(body.checkoutUrl).to.be.a('string').and.not.empty; });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Observability",
+      "description": "Query Prometheus metrics and the Tempo search API after generating service traffic.",
+      "item": [
+        {
+          "name": "10.1 - Prometheus up query",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{prometheusUrl}}/api/v1/query?query=up"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "status,data.result"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"status,data.result\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('Prometheus query succeeded', function () { pm.expect(pm.response.json().status).to.eql('success'); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10.2 - Tempo trace search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{tempoUrl}}/api/search?limit=20&q=%7B%7D"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "traces,metrics"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"traces,metrics\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('Tempo returned trace search results or metadata', function () { pm.expect(pm.response.json().traces).to.be.an('array'); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Keycloak",
+      "description": "Verify the imported mindspark realm discovery metadata. The 00 Auth folder verifies that each assigned realm role is present in the JWT.",
+      "item": [
+        {
+          "name": "11.1 - Keycloak realm discovery",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{keycloakUrl}}/realms/mindspark/.well-known/openid-configuration"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "issuer,token_endpoint,jwks_uri"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"issuer,token_endpoint,jwks_uri\");",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('OIDC discovery identifies the mindspark realm', function () { pm.expect(pm.response.json().issuer).to.include('/realms/mindspark'); });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 OAuth2 Security",
+      "description": "Same Spring Boot admin endpoint through Gateway: no bearer token must get 401, USER must get 403, and ADMIN must get 200.",
+      "item": [
+        {
+          "name": "12.1 - Anonymous request is rejected (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/api/admin/stats/platform"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "401"
+            },
+            {
+              "key": "expectedHeader",
+              "value": "WWW-Authenticate"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"401\");",
+                  "pm.variables.set(\"expectedHeader\", \"WWW-Authenticate\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.2 - User role is denied admin endpoint (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/stats/platform"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "403"
+            },
+            {
+              "key": "expectedHeader",
+              "value": "WWW-Authenticate"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"403\");",
+                  "pm.variables.set(\"expectedHeader\", \"WWW-Authenticate\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.3 - Admin role is allowed (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/stats/platform"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "totalUsers,totalRooms,totalIdeas"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"totalUsers,totalRooms,totalIdeas\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.4 - Superadmin role is allowed (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superadminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/stats/platform"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "totalUsers,totalRooms,totalIdeas"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"totalUsers,totalRooms,totalIdeas\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 Deployment and secured end-to-end",
+      "description": "Prove the deployed gateway and Spring backend handle a token-protected user request end to end.",
+      "item": [
+        {
+          "name": "13.1 - Read created room through secured Gateway",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,name,owner"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');",
+                  "pm.variables.set(\"expectedStatus\", \"200\");",
+                  "pm.variables.set(\"expectedKey\", \"id,name,owner\");",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
