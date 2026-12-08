@@ -1841,7 +1841,148 @@
   "clientPolicies": {
     "policies": []
   },
+  "roles": {
+    "realm": [
+      {
+        "id": "0a9d8053-2689-4ab6-9d8a-f5ea04fc9961",
+        "name": "super-admin",
+        "description": "MindSpark local demo super administrator",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ce1e27c9-779e-46b9-ac47-a67329b2c04d"
+      },
+      {
+        "id": "163732ec-d077-4eaa-95d2-70ca729fdfc2",
+        "name": "admin",
+        "description": "MindSpark local demo administrator",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ce1e27c9-779e-46b9-ac47-a67329b2c04d"
+      },
+      {
+        "id": "9e8176fb-c49f-4d51-8ea4-b5eb286ef897",
+        "name": "user",
+        "description": "MindSpark local demo user",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ce1e27c9-779e-46b9-ac47-a67329b2c04d"
+      },
+      {
+        "id": "b19a4d05-81b7-4efb-9d6f-6a73137a8bf3",
+        "name": "premium",
+        "description": "MindSpark premium subscription entitlement",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ce1e27c9-779e-46b9-ac47-a67329b2c04d"
+      },
+      {
+        "id": "6f11838d-8a78-4592-9f35-5b58c4ae80b1",
+        "name": "free",
+        "description": "MindSpark free subscription entitlement",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "ce1e27c9-779e-46b9-ac47-a67329b2c04d"
+      }
+    ]
+  },
+  "users": [
+    {
+      "id": "1349f5c2-9d52-40e6-97ee-fddbbf868182",
+      "username": "superadmin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Local",
+      "lastName": "Super Admin",
+      "email": "superadmin@local.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "MindSpark-Local-SuperAdmin-2026!",
+          "temporary": false
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "super-admin"
+      ],
+      "clientRoles": {},
+      "notBefore": 0
+    },
+    {
+      "id": "1caf44a9-98d9-4ac7-a782-f63fbac1b280",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Local",
+      "lastName": "Admin",
+      "email": "admin@local.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "MindSpark-Local-Admin-2026!",
+          "temporary": false
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "admin"
+      ],
+      "clientRoles": {},
+      "notBefore": 0
+    },
+    {
+      "id": "a1185b2b-b1b6-49a3-8bd9-380ca0ebf79e",
+      "username": "user",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Local",
+      "lastName": "User",
+      "email": "user@local.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "MindSpark-Local-User-2026!",
+          "temporary": false
+        }
+      ],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "user"
+      ],
+      "clientRoles": {},
+      "notBefore": 0
+    }
+  ],
   "clients": [
+    {
+      "clientId": "postman",
+      "name": "MindSpark Postman local demo client",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "attributes": {},
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": []
+    },
     {
       "id": "7b38d38f-a9b0-40ce-81fc-1b42f36f9011",
       "clientId": "frontend",
