@@ -317,6 +317,139 @@
       "description": "Create a Spring Boot room using JSON, save its id/invitation code, then retrieve it.",
       "item": [
         {
+          "name": "01.0 - List owned rooms for stale demo cleanup",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": ""
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const rooms = pm.response.json();",
+                  "pm.test('owned rooms response is an array', function () { pm.expect(rooms).to.be.an('array'); });",
+                  "const staleRooms = rooms.filter(function (room) { return room.name === 'MindSpark Postman demo room' && room.closed === false; });",
+                  "const roomIds = staleRooms.map(function (room) { return room.id; });",
+                  "pm.environment.set('cleanupRoomIds', JSON.stringify(roomIds));",
+                  "pm.environment.set('cleanupRoomIndex', '0');",
+                  "if (roomIds.length > 0) {",
+                  "  pm.environment.set('cleanupRoomId', roomIds[0]);",
+                  "  pm.execution.setNextRequest('01.0a - Close leftover demo room');",
+                  "} else {",
+                  "  pm.environment.unset('cleanupRoomIds');",
+                  "  pm.environment.unset('cleanupRoomIndex');",
+                  "  pm.environment.unset('cleanupRoomId');",
+                  "  pm.execution.setNextRequest('01.1 - Create room (Spring JSON)');",
+                  "}",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.0a - Close leftover demo room",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{cleanupRoomId}}/close"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,closed"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', 'id,closed');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const room = pm.response.json();",
+                  "pm.test('leftover demo room is closed', function () { pm.expect(room.closed).to.eql(true); });",
+                  "const roomIds = JSON.parse(pm.environment.get('cleanupRoomIds') || '[]');",
+                  "const nextIndex = Number(pm.environment.get('cleanupRoomIndex') || '0') + 1;",
+                  "if (nextIndex < roomIds.length) {",
+                  "  pm.environment.set('cleanupRoomIndex', String(nextIndex));",
+                  "  pm.environment.set('cleanupRoomId', roomIds[nextIndex]);",
+                  "  pm.execution.setNextRequest('01.0a - Close leftover demo room');",
+                  "} else {",
+                  "  pm.environment.unset('cleanupRoomIds');",
+                  "  pm.environment.unset('cleanupRoomIndex');",
+                  "  pm.environment.unset('cleanupRoomId');",
+                  "  pm.execution.setNextRequest('01.1 - Create room (Spring JSON)');",
+                  "}",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "01.1 - Create room (Spring JSON)",
           "request": {
             "method": "POST",
@@ -2033,6 +2166,57 @@
                   "pm.variables.set(\"expectedStatus\", \"200\");",
                   "pm.variables.set(\"expectedKey\", \"id,name,owner\");",
                   "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13.2 - Close created room (teardown)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/rooms/{{roomId}}/close"
+          },
+          "variable": [
+            {
+              "key": "expectedStatus",
+              "value": "200"
+            },
+            {
+              "key": "expectedKey",
+              "value": "id,closed"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('assertMode', '');",
+                  "pm.variables.set('expectedStatus', '200');",
+                  "pm.variables.set('expectedText', '');",
+                  "pm.variables.set('expectedHeader', '');",
+                  "pm.variables.set('expectedKey', 'id,closed');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created room is closed during teardown', function () { pm.expect(pm.response.json().closed).to.eql(true); });"
                 ]
               }
             }
