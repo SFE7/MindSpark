@@ -13,14 +13,13 @@ public class RestClientConfig {
 
     @Bean
     public RestClient backendRestClient(
-            @org.springframework.beans.factory.annotation.Autowired(required = false) RestClient.Builder restClientBuilder,
+            RestClient.Builder restClientBuilder,
             @Value("${backend.service.url:http://backend:8082}") String backendServiceUrl) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofMillis(2000));
         requestFactory.setReadTimeout(Duration.ofMillis(4000));
 
-        RestClient.Builder builder = (restClientBuilder != null) ? restClientBuilder : RestClient.builder();
-        return builder
+        return restClientBuilder
                 .baseUrl(backendServiceUrl)
                 .requestFactory(requestFactory)
                 .build();
