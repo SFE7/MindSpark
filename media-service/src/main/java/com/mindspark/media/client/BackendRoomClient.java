@@ -2,16 +2,14 @@ package com.mindspark.media.client;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.mindspark.media.dto.RoomAccessResponse;
 import com.mindspark.media.exception.RoomForbiddenException;
 import com.mindspark.media.exception.RoomNotFoundException;
+import feign.FeignException;
+import feign.RetryableException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 
 import lombok.extern.slf4j.Slf4j;
@@ -20,13 +18,13 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class BackendRoomClient {
 
-    private final RestClient restClient;
+    private final BackendRoomFeignClient backendRoomFeignClient;
     private final String internalSecret;
 
     public BackendRoomClient(
-            RestClient backendRestClient,
+            BackendRoomFeignClient backendRoomFeignClient,
             @Value("${mindspark.internal.service-secret:mindspark-internal-dev-key}") String internalSecret) {
-        this.restClient = backendRestClient;
+        this.backendRoomFeignClient = backendRoomFeignClient;
         this.internalSecret = internalSecret;
     }
 
@@ -36,35 +34,29 @@ public class BackendRoomClient {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ROOM_ID_REQUIRED");
         }
 
+        String effectiveSub = callerSub != null ? callerSub : "anonymous";
         try {
-            return restClient.get()
-                    .uri("/internal/rooms/{roomId}/access/{callerSub}", roomId, callerSub != null ? callerSub : "anonymous")
-                    .header("X-Internal-Service-Key", internalSecret)
-                    .retrieve()
-                    .onStatus(HttpStatusCode::is4xxClientError, (req, resp) -> {
-                        int code = resp.getStatusCode().value();
-                        if (code == 404) {
-                            throw new RoomNotFoundException("ROOM_NOT_FOUND");
-                        }
-                        if (code == 403) {
-                            throw new RoomForbiddenException("FORBIDDEN");
-                        }
-                        log.warn("Backend rejected room access check for room {} sub {}: status {}", roomId, callerSub, code);
-                        throw new ResponseStatusException(HttpStatus.valueOf(code), "BACKEND_REJECTED");
-                    })
-                    .onStatus(HttpStatusCode::is5xxServerError, (req, resp) -> {
-                        log.error("Backend server error verifying room access for room {}: status {}", roomId, resp.getStatusCode());
-                        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "BACKEND_UNAVAILABLE");
-                    })
-                    .body(RoomAccessResponse.class);
-        } catch (ResponseStatusException e) {
-            throw e;
-        } catch (HttpClientErrorException.NotFound e) {
+            return backendRoomFeignClient.fetchRoomAccess(roomId, effectiveSub, internalSecret);
+        } catch (FeignException.NotFound e) {
             throw new RoomNotFoundException("ROOM_NOT_FOUND");
-        } catch (HttpClientErrorException.Forbidden e) {
+        } catch (FeignException.Forbidden e) {
             throw new RoomForbiddenException("FORBIDDEN");
-        } catch (ResourceAccessException e) {
+        } catch (FeignException.FeignClientException e) {
+            int code = e.status();
+            if (code == 404) {
+                throw new RoomNotFoundException("ROOM_NOT_FOUND");
+            }
+            if (code == 403) {
+                throw new RoomForbiddenException("FORBIDDEN");
+            }
+            log.warn("Backend rejected room access check for room {} sub {}: status {}", roomId, callerSub, code);
+            HttpStatus resolved = HttpStatus.resolve(code);
+            throw new ResponseStatusException(resolved != null ? resolved : HttpStatus.BAD_REQUEST, "BACKEND_REJECTED");
+        } catch (RetryableException e) {
             log.error("Failed to connect to backend for room {} access: {}", roomId, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "BACKEND_UNAVAILABLE");
+        } catch (FeignException e) {
+            log.error("Backend error verifying room access for room {}: status {} - {}", roomId, e.status(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "BACKEND_UNAVAILABLE");
         } catch (Exception e) {
             log.error("Unexpected error verifying room access for room {}: {}", roomId, e.getMessage(), e);
