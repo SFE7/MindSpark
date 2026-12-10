@@ -14,10 +14,6 @@
         "type": "tempo",
         "uid": "tempo"
       },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
       "gridPos": {
         "h": 12,
         "w": 24,
@@ -26,7 +22,8 @@
       },
       "id": 1,
       "options": {
-        "showSpanBar": true
+        "cellHeight": "sm",
+        "showHeader": true
       },
       "targets": [
         {
@@ -36,16 +33,41 @@
           },
           "filters": [],
           "intervalMs": 0,
-          "query": "$traceId",
-          "queryType": "traceId",
+          "limit": 20,
+          "query": "{ resource.service.name = \"api-gateway\" }",
+          "queryType": "traceql",
           "refId": "A",
+          "spss": 3,
           "serviceMapQuery": "",
           "tableType": "traces"
         }
       ],
-      "description": "Paste a trace ID found in Grafana Explore > Tempo > Search to inspect its spans.",
-      "title": "Tempo Trace Viewer",
-      "type": "traces"
+      "description": "Recent API Gateway traces from Tempo. Select a Trace ID link to open the full trace in Explore.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace ID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "targetBlank": true,
+                    "title": "Open trace in Grafana Explore",
+                    "url": "http://localhost:3000/explore?left=%7B%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%2C%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22query%22%3A%22${__value.raw}%22%2C%22queryType%22%3A%22traceql%22%7D%5D%7D"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "title": "Recent API Gateway Traces",
+      "type": "table"
     },
     {
       "collapsed": false,
@@ -215,22 +237,7 @@
     "metrics"
   ],
   "templating": {
-    "list": [
-      {
-        "current": {
-          "selected": false,
-          "text": "",
-          "value": ""
-        },
-        "hide": 0,
-        "label": "Trace ID",
-        "name": "traceId",
-        "options": [],
-        "query": "",
-        "skipUrlSync": false,
-        "type": "textbox"
-      }
-    ]
+    "list": []
   },
   "time": {
     "from": "now-1h",
@@ -240,5 +247,5 @@
   "timezone": "browser",
   "title": "MindSpark Traces and Metrics",
   "uid": "mindspark-traces",
-  "version": 1
+  "version": 2
 }
