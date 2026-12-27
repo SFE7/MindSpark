@@ -21,11 +21,14 @@ import com.sme.maintenance.idea.IdeaRepository;
 import com.sme.maintenance.kafka.KafkaEventProducer;
 import com.sme.maintenance.kafka.NoOpKafkaEventProducer;
 import com.sme.maintenance.presence.PresenceService;
+import com.sme.maintenance.repositories.CategoryRepository;
 import com.sme.maintenance.repositories.UserRepository;
 import com.sme.maintenance.subscription.EntitlementDto;
 import com.sme.maintenance.subscription.ParticipantLimitReachedException;
 import com.sme.maintenance.subscription.RoomLimitReachedException;
 import com.sme.maintenance.vote.VoteRepository;
+import com.sme.maintenance.votepool.VotePoolRepository;
+import com.sme.maintenance.votepool.VotePoolVoteRepository;
 
 @Service
 @Transactional
@@ -36,6 +39,9 @@ public class RoomService {
     private final UserRepository userRepository;
     private final IdeaRepository ideaRepository;
     private final VoteRepository voteRepository;
+    private final CategoryRepository categoryRepository;
+    private final VotePoolRepository votePoolRepository;
+    private final VotePoolVoteRepository votePoolVoteRepository;
     private final PresenceService presenceService;
     private final TransactionTemplate transactionTemplate;
     private final Map<Long, Object> inMemoryUserLocks = new ConcurrentHashMap<>();
@@ -56,8 +62,12 @@ public class RoomService {
             UserRepository userRepository,
             IdeaRepository ideaRepository,
             VoteRepository voteRepository,
+            CategoryRepository categoryRepository,
+            VotePoolRepository votePoolRepository,
+            VotePoolVoteRepository votePoolVoteRepository,
             PresenceService presenceService) {
-        this(roomRepository, userRepository, ideaRepository, voteRepository, presenceService, (PlatformTransactionManager) null);
+        this(roomRepository, userRepository, ideaRepository, voteRepository, categoryRepository, votePoolRepository,
+                votePoolVoteRepository, presenceService, null);
     }
 
     @Autowired
@@ -66,12 +76,18 @@ public class RoomService {
             UserRepository userRepository,
             IdeaRepository ideaRepository,
             VoteRepository voteRepository,
+            CategoryRepository categoryRepository,
+            VotePoolRepository votePoolRepository,
+            VotePoolVoteRepository votePoolVoteRepository,
             PresenceService presenceService,
             @Autowired(required = false) PlatformTransactionManager transactionManager) {
         this.roomRepository = roomRepository;
         this.userRepository = userRepository;
         this.ideaRepository = ideaRepository;
         this.voteRepository = voteRepository;
+        this.categoryRepository = categoryRepository;
+        this.votePoolRepository = votePoolRepository;
+        this.votePoolVoteRepository = votePoolVoteRepository;
         this.presenceService = presenceService;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
     }
@@ -241,8 +257,11 @@ public class RoomService {
             presenceService.clearRoom(roomId);
         }
 
+        votePoolVoteRepository.deleteAllByRoomId(roomId);
+        votePoolRepository.deleteAllByRoomId(roomId);
         voteRepository.deleteByRoom(room);
         ideaRepository.deleteByRoom(room);
+        categoryRepository.deleteAllByRoomId(roomId);
         room.getMemberIds().clear();
         roomRepository.delete(room);
     }

@@ -1,5 +1,7 @@
 package com.sme.maintenance;
 
+import java.util.UUID;
+
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +17,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.sme.maintenance.repositories.CategoryRepository;
+import com.sme.maintenance.room.Room;
+import com.sme.maintenance.room.RoomRepository;
+import com.sme.maintenance.votepool.VotePoolRepository;
+import com.sme.maintenance.votepool.VotePoolVoteRepository;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +40,18 @@ class BackendApplicationTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private RoomRepository roomRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private VotePoolRepository votePoolRepository;
+
+    @Autowired
+    private VotePoolVoteRepository votePoolVoteRepository;
 
     @TestConfiguration
     static class TestJwtConfiguration {
@@ -461,5 +482,60 @@ class BackendApplicationTests {
         mockMvc.perform(get("/api/rooms/" + roomId + "/ideas")
                 .with(authenticatedAs(owner)))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void ownerCanDeleteRoomWithCategoriesAndClosedVotePoolVotes() throws Exception {
+        String owner = "owner-delete-fk-3333";
+        String room = mockMvc.perform(post("/api/rooms")
+                .with(authenticatedAs(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Room with dependent records\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String roomId = JsonPath.read(room, "$.id").toString();
+        UUID roomUuid = UUID.fromString(roomId);
+        Room roomEntity = roomRepository.findById(roomUuid).orElseThrow();
+
+        String category = mockMvc.perform(post("/api/rooms/" + roomId + "/categories")
+                .with(authenticatedAs(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Safety\"}"))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String categoryId = JsonPath.read(category, "$.id").toString();
+
+        String idea = mockMvc.perform(post("/api/rooms/" + roomId + "/ideas")
+                .with(authenticatedAs(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Secure station bike lockers\",\"text\":\"Add secure lockers near transit stations\",\"categoryId\":" + categoryId + "}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String ideaId = JsonPath.read(idea, "$.id").toString();
+
+        String pool = mockMvc.perform(post("/api/rooms/" + roomId + "/vote-pools")
+                .with(authenticatedAs(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Priority vote\",\"votesPerParticipant\":2,\"allowMultipleVotesPerIdea\":false}"))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        String poolId = JsonPath.read(pool, "$.id").toString();
+
+        mockMvc.perform(post("/api/rooms/" + roomId + "/vote-pools/" + poolId + "/votes")
+                .with(authenticatedAs(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ideaId\":\"" + ideaId + "\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(post("/api/rooms/" + roomId + "/vote-pools/" + poolId + "/close")
+                .with(authenticatedAs(owner)))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/rooms/" + roomId)
+                .with(authenticatedAs(owner)))
+            .andExpect(status().isOk());
+
+        assertTrue(categoryRepository.findAllByRoom(roomEntity).isEmpty());
+        assertTrue(votePoolRepository.findByRoomIdOrderByCreatedAtDesc(roomUuid).isEmpty());
+        assertTrue(votePoolVoteRepository.findByPoolId(UUID.fromString(poolId)).isEmpty());
     }
 }

@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,8 @@ public interface VotePoolVoteRepository extends JpaRepository<VotePoolVote, UUID
 
     @Query("SELECT v.idea.id, COUNT(v) FROM VotePoolVote v WHERE v.pool.id = :poolId GROUP BY v.idea.id")
     List<Object[]> countVotesGroupedByIdeaId(@Param("poolId") UUID poolId);
+
+    @Modifying
+    @Query("DELETE FROM VotePoolVote v WHERE v.pool.room.id = :roomId")
+    void deleteAllByRoomId(@Param("roomId") UUID roomId);
 }
